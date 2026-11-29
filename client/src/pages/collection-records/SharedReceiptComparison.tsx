@@ -22,8 +22,8 @@ function ComparisonColumn({ title, identifier, entry }: { title: string; identif
   const missing = t("common.collection.records.missing");
   const fields = [
     [t("common.collection.receipts.recordedPayment"), formatCollectionOptionalAmount(entry.recordedAmount, missing)],
-    [t("common.collection.receipts.paymentDate"), formatIsoDateToDDMMYYYY(entry.paymentDate)],
-    ["Batch", entry.batch],
+    [t("common.collection.receipts.paymentDate"), formatIsoDateToDDMMYYYY(entry.paymentDate, missing)],
+    [t("common.collection.records.batch"), entry.batch],
     [t("common.collection.receipts.thisReceiptAmount"), formatCollectionOptionalAmount(entry.receiptAmount, missing)],
     [t("common.collection.compare.file"), entry.fileName],
   ];
@@ -36,7 +36,7 @@ function ComparisonColumn({ title, identifier, entry }: { title: string; identif
       <dl className="grid gap-y-2 text-sm sm:row-span-5 sm:grid-rows-subgrid">
         {fields.map(([label, value]) => <div key={label} className="min-w-0">
           <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="wrap-anywhere tabular-nums">{value}</dd>
+          <dd className="wrap-anywhere tabular-nums">{value || missing}</dd>
         </div>)}
       </dl>
     </section>
@@ -93,7 +93,7 @@ export function SharedReceiptComparison(props: ComparisonProps) {
         {peerLabel}
       </button>
     </DialogTrigger>
-    {open && <DialogContent onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus(); }} className="max-w-xl text-left aria-hidden:opacity-25 motion-reduce:animate-none [&>button]:grid [&>button]:size-8 [&>button]:place-items-center max-md:[&>button]:top-1.5 max-md:[&>button]:right-2 max-md:[&>button]:size-11">
+    {open && <DialogContent closeButtonLabel={t("common.collection.details.close")} onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus(); }} className="max-w-xl text-left aria-hidden:opacity-25 motion-reduce:animate-none [&>button]:grid [&>button]:size-8 [&>button]:place-items-center max-md:[&>button]:top-1.5 max-md:[&>button]:right-2 max-md:[&>button]:size-11">
       <header className="space-y-1 pr-10">
         <DialogTitle ref={title} tabIndex={-1} className="outline-none">{t("common.collection.compare.title")}</DialogTitle>
         <DialogDescription>{t("common.collection.compare.description")}</DialogDescription>

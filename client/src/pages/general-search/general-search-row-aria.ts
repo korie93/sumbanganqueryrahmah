@@ -5,6 +5,7 @@ import { getGeneralSearchCollectionStatusAriaLabel } from "@/pages/general-searc
 
 export function buildGeneralSearchRowAriaLabel(input: {
   headers: string[]
+  importLabel?: string | undefined
   resultNumber: number
   row: SearchResultRow
 }) {
@@ -13,9 +14,6 @@ export function buildGeneralSearchRowAriaLabel(input: {
     return `${header}: ${getCellDisplayText(input.row?.[header])}`
   })
 
-  if (preview.length === 0) {
-    return `Search result ${input.resultNumber}. ${getGeneralSearchCollectionStatusAriaLabel(input.row)}`
-  }
-
-  return `Search result ${input.resultNumber}. ${preview.join(". ")}. ${getGeneralSearchCollectionStatusAriaLabel(input.row)}`
+  return [`Search result ${input.resultNumber}`, input.importLabel, ...preview, getGeneralSearchCollectionStatusAriaLabel(input.row)]
+    .filter(Boolean).join(". ")
 }

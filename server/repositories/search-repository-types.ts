@@ -12,6 +12,7 @@ export type SearchColumnFilter = {
 };
 
 export type SearchGlobalDataRow = {
+  isLatestCollectionSource?: boolean;
   id: string;
   rowId?: string | null;
   importId: string;
@@ -27,6 +28,7 @@ export type SearchDataRow = {
 };
 
 export type AdvancedSearchDataRow = DataRow & {
+  isLatestCollectionSource?: boolean;
   importName?: string | null;
   importFilename?: string | null;
 };

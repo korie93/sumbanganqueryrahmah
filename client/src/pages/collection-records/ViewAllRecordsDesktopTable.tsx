@@ -1,8 +1,9 @@
 import { useContext } from "react";
 import { CollectionRecordsTranslation } from "./collection-records-translation";
 import { CollectionRecordName } from "./CollectionRecordName";
-import { Eye } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CollectionAmountHeading } from "./CollectionAmountHeading";
+import { CollectionSortHeading } from "./CollectionSortHeading";
+import { CollectionReceiptCountButton } from "./CollectionReceiptCountButton";
 import {
   Table,
   TableBody,
@@ -26,6 +27,7 @@ import "./CollectionRecordsDesktopTable.css";
 type ViewAllRecordsDesktopTableProps = Pick<
   ViewAllRecordsDialogProps,
   | "loading"
+  | "sort"
   | "viewAllRecords"
   | "page"
   | "pageSize"
@@ -34,6 +36,7 @@ type ViewAllRecordsDesktopTableProps = Pick<
 >;
 
 export function ViewAllRecordsDesktopTable({
+  sort,
   loading,
   viewAllRecords,
   page,
@@ -58,8 +61,8 @@ export function ViewAllRecordsDesktopTable({
           <TableHead className="collection-records-table-identity sticky top-0 border-b border-border/70 bg-background">{t("common.collection.records.customerName")}</TableHead>
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.cardNumber")}</TableHead>
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.accountNumber")}</TableHead>
-          <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.amount")}</TableHead>
-          <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.receipts.paymentDate")}</TableHead>
+          <CollectionAmountHeading sort={sort} className="collection-records-table-value sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur text-right" />
+          <CollectionSortHeading field="paymentDate" sort={sort} className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur" />
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.receipt")}</TableHead>
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.icNumber")}</TableHead>
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.customerPhone")}</TableHead>
@@ -69,7 +72,7 @@ export function ViewAllRecordsDesktopTable({
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.cpStatus")}</TableHead>
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.aging")}</TableHead>
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.match")}</TableHead>
-          <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.staffNickname")}</TableHead>
+          <TableHead className="collection-records-table-value sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.staffNickname")}</TableHead>
           <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-background/95 sqr-backdrop-blur">{t("common.collection.records.sourceFile")}</TableHead>
         </TableRow>
       </TableHeader>
@@ -87,52 +90,46 @@ export function ViewAllRecordsDesktopTable({
             </TableCell>
           </TableRow>
         ) : (
-          viewAllRecords.map((record, index) => (
-            <TableRow
-              key={`view-all-${record.id}`}
-              aria-label={buildCollectionRecordRowAriaLabel({
-                formattedAmount: formatCollectionOptionalAmount(record.amount, missing),
-                formattedPaymentDate: formatIsoDateToDDMMYYYY(record.paymentDate),
-                record,
-                recordNumber: (page - 1) * pageSize + index + 1,
-              })}
-            >
-              <TableCell className="collection-records-table-number py-2 text-muted-foreground">{(page - 1) * pageSize + index + 1}</TableCell>
-              <TableCell className="collection-records-table-identity py-2 font-medium"><CollectionRecordName onViewReceipt={onViewReceipt} onOpenRecord={onOpenRecord} record={record} number={(page - 1) * pageSize + index + 1} /></TableCell>
-              <TableCell className="py-2">{getCollectionCardNumberLabel(record.cardNumber)}</TableCell>
-              <TableCell className="py-2">{record.accountNumber || "-"}</TableCell>
-              <TableCell className="py-2 font-semibold text-emerald-700 dark:text-emerald-300">{formatCollectionOptionalAmount(record.amount, missing)}</TableCell>
-              <TableCell className="py-2">{formatIsoDateToDDMMYYYY(record.paymentDate)}</TableCell>
-              <TableCell className="py-2">
-                {(record.receipts?.length || 0) > 0 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 rounded-full px-3 text-foreground"
-                    onClick={() => onViewReceipt(record)}
-                  >
-                    <Eye className="mr-1.5 h-3.5 w-3.5" />
-                    {(record.receipts?.length || 0) > 1 ? `View (${record.receipts.length})` : "View"}
-                  </Button>
-                ) : (
-                  <span className="text-muted-foreground">-</span>
-                )}
-              </TableCell>
-              <TableCell className="py-2">{record.icNumber}</TableCell>
-              <TableCell className="py-2">{record.customerPhone}</TableCell>
-              <TableCell className="py-2">{record.batch}</TableCell>
-              <TableCell className="py-2">{formatCollectionOptionalAmount(record.totalDue, missing)}</TableCell>
-              <TableCell className="py-2">{formatCollectionOptionalAmount(record.billingPrincipalOsp, missing)}</TableCell>
-              <TableCell className="py-2 font-medium">{getCollectionCpStatusLabel(record, t)}</TableCell>
-              <TableCell className="py-2">{record.agingBucket || "-"}</TableCell>
-              <TableCell className="py-2">{getCollectionMatchAccuracyLabel(record.sourceMatchAccuracy, missing)}</TableCell>
-              <TableCell className="py-2">{record.collectionStaffNickname}</TableCell>
-              <TableCell className="max-w-[220px] truncate py-2" title={getCollectionRecordSourceLabel(record)}>
-                {getCollectionRecordSourceLabel(record)}
-              </TableCell>
-            </TableRow>
-          ))
+          viewAllRecords.map((record, index) => {
+            const number = (page - 1) * pageSize + index + 1;
+            const amount = formatCollectionOptionalAmount(record.amount, missing);
+            return (
+              <TableRow
+                key={`view-all-${record.id}`}
+                aria-label={buildCollectionRecordRowAriaLabel({
+                  formattedAmount: amount,
+                  formattedPaymentDate: formatIsoDateToDDMMYYYY(record.paymentDate),
+                  record,
+                  recordNumber: number,
+                })}
+              >
+                <TableCell className="collection-records-table-number py-2 text-muted-foreground">{number}</TableCell>
+                <TableCell className="collection-records-table-identity py-2 font-medium">
+                  <CollectionRecordName onViewReceipt={onViewReceipt} onOpenRecord={onOpenRecord} record={record} number={number} />
+                  <span className="collection-records-pinned-amount" aria-hidden="true">{amount}</span>
+                </TableCell>
+                <TableCell className="py-2">{getCollectionCardNumberLabel(record.cardNumber)}</TableCell>
+                <TableCell className="py-2">{record.accountNumber || "-"}</TableCell>
+                <TableCell className="collection-records-table-value collection-records-table-amount py-2 text-right font-semibold text-emerald-700 dark:text-emerald-300">{amount}</TableCell>
+                <TableCell className="py-2">{formatIsoDateToDDMMYYYY(record.paymentDate)}</TableCell>
+                <TableCell className="py-2">
+                  <CollectionReceiptCountButton record={record} number={number} onViewReceipt={onViewReceipt} />
+                </TableCell>
+                <TableCell className="py-2">{record.icNumber}</TableCell>
+                <TableCell className="py-2">{record.customerPhone}</TableCell>
+                <TableCell className="py-2">{record.batch}</TableCell>
+                <TableCell className="py-2">{formatCollectionOptionalAmount(record.totalDue, missing)}</TableCell>
+                <TableCell className="py-2">{formatCollectionOptionalAmount(record.billingPrincipalOsp, missing)}</TableCell>
+                <TableCell className="py-2 font-medium">{getCollectionCpStatusLabel(record, t)}</TableCell>
+                <TableCell className="py-2">{record.agingBucket || "-"}</TableCell>
+                <TableCell className="py-2">{getCollectionMatchAccuracyLabel(record.sourceMatchAccuracy, missing)}</TableCell>
+                <TableCell className="collection-records-table-value py-2">{record.collectionStaffNickname}</TableCell>
+                <TableCell className="max-w-[220px] truncate py-2" title={getCollectionRecordSourceLabel(record)}>
+                  {getCollectionRecordSourceLabel(record)}
+                </TableCell>
+              </TableRow>
+            );
+          })
         )}
       </TableBody>
     </Table>

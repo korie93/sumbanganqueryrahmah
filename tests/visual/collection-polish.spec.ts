@@ -332,7 +332,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1366, 1024,
   for (const value of ["Synthetic Customer 1", "SYNTHETIC-ACCOUNT-1", "00009007199254740993", nickname]) {
     await expect(row.getByText(value, { exact: true })).toBeVisible();
   }
-  const receipt = row.getByRole("button", { name: "View (2)", exact: true });
+  const receipt = row.getByRole("button", { name: "Lihat 2 resit untuk Synthetic Customer 1", exact: true });
   await expect(receipt).toBeVisible();
   for (const field of [...await row.locator("dd").all(), receipt]) {
     const lineCount = await field.evaluate((element) => {
@@ -345,7 +345,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1366, 1024,
     expect(lineCount).toBe(1);
   }
   await expect(row.getByRole("button", { name: "Actions for record 1", exact: true })).toBeVisible();
-  const amount = row.getByText(/^(?:RM\s*)?1,250\.00$/);
+  const amount = row.getByRole("cell", { name: /^(?:RM\s*)?1,250\.00$/ });
   await expect(amount).not.toHaveClass(/text-success/);
   await expect(amount).toHaveClass(/\btext-foreground\b/);
   const foreground = await amount.evaluate((element) => {
@@ -386,12 +386,112 @@ for (const theme of ["light", "dark"] as const) for (const width of [1366, 1024,
   expect(fixture.errors).toEqual([]);
 });
 
+for (const { width, theme } of [
+  { width: 1024, theme: "light" }, { width: 1366, theme: "dark" }, { width: 1920, theme: "light" },
+] as const) {
+  test(`Collection desktop amount and nickname fit on one line at ${width}px`, async ({ page, baseURL }, testInfo) => {
+    const staff = "SW.SYNTHETIC_COLLECTOR_1332";
+    await page.setViewportSize({ width, height: 900 });
+    await installFixture(page, baseURL, { count: 1, theme, recordOverrides: { amount: "999999999999.99", collectionStaffNickname: staff } });
+    await openRecords(page);
+    if (width === 1920) await page.evaluate(() => { document.documentElement.style.fontSize = "125%"; });
+    const records = page.getByRole("table", { name: "Collection records", exact: true });
+    for (const mode of ["compact", "full", "all"] as const) {
+      if (mode === "full") await page.getByRole("button", { name: "Lengkap", exact: true }).click();
+      if (mode === "all") await page.getByRole("button", { name: "View All", exact: true }).click();
+      const table = mode === "all" ? page.getByRole("dialog").getByRole("table") : records;
+      const amount = table.getByRole("cell", { name: /999,999,999,999\.99/ });
+      await expect(amount).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      for (const cell of [amount, table.getByRole("cell", { name: staff, exact: true })]) {
+        await cell.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" }));
+        const metrics = await cell.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const text = range.getBoundingClientRect();
+          const bounds = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return {
+            lines: range.getClientRects().length,
+            insetLeft: text.left - bounds.left - parseFloat(style.paddingLeft),
+            insetRight: bounds.right - parseFloat(style.paddingRight) - text.right,
+            relativeSize: parseFloat(style.fontSize) / parseFloat(getComputedStyle(document.documentElement).fontSize),
+          };
+        });
+        expect(metrics.lines, mode).toBe(1);
+        expect(metrics.insetLeft, mode).toBeGreaterThanOrEqual(-1);
+        expect(metrics.insetRight, mode).toBeGreaterThanOrEqual(-1);
+        expect(metrics.relativeSize, mode).toBeCloseTo(13 / 16);
+      }
+      if (mode === "compact") {
+        const scroll = table.locator("..");
+        await scroll.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+        await scroll.screenshot({ path: testInfo.outputPath("compact-values.png") });
+        const number = await bounds(table.locator("tbody .collection-records-table-number"));
+        const customer = await bounds(table.locator("tbody .collection-records-table-identity"));
+        expect(Math.abs(customer.x - number.x - number.width)).toBeLessThan(2);
+      }
+      await assertPageFits(page);
+    }
+  });
+}
+
+test("Collection desktop keeps the whole payment readable when scrolling past its column", async ({ page, baseURL }, testInfo) => {
+  await page.setViewportSize({ width: 1024, height: 850 });
+  await installFixture(page, baseURL, { count: 4, receipts: 2, recordOverrides: {
+    amount: "999999999999.99", collectionStaffNickname: "SW.SYNTHETIC_COLLECTOR_1332",
+  } });
+  await openRecords(page);
+  for (const mode of ["compact", "full", "all"] as const) {
+    if (mode === "full") await page.getByRole("button", { name: "Lengkap", exact: true }).click();
+    if (mode === "all") await page.getByRole("button", { name: "View All", exact: true }).click();
+    const table = mode === "all" ? page.getByRole("dialog").getByRole("table") : page.getByRole("table", { name: "Collection records" });
+    const row = table.locator("tbody tr").first();
+    const amount = row.getByRole("cell", { name: /999,999,999,999\.99/ });
+    const identity = row.locator(".collection-records-table-identity");
+    const pinned = identity.locator("[aria-hidden=true]").filter({ hasText: /999,999,999,999\.99/ });
+    const scroll = table.locator("..");
+    await expect(amount).toBeVisible();
+    const revealAmount = () => scroll.evaluate((el) => {
+      const cell = el.querySelector("td.collection-records-table-amount")!;
+      const name = el.querySelector("td.collection-records-table-identity")!;
+      el.scrollLeft += cell.getBoundingClientRect().left - name.getBoundingClientRect().right - 4;
+    });
+    await revealAmount();
+    await expect(amount).toHaveCSS("opacity", "1");
+    await expect(pinned).toBeHidden();
+    const unpinnedHeight = (await bounds(row)).height;
+    await scroll.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    await expect(pinned).toBeVisible();
+    await expect(amount).toHaveCSS("opacity", "0");
+    expect((await bounds(row)).height).toBeCloseTo(unpinnedHeight, 0);
+    const fits = await pinned.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const box = el.getBoundingClientRect();
+      return text.getClientRects().length === 1 && text.getBoundingClientRect().right <= box.right + 1;
+    });
+    expect(fits).toBe(true);
+    if (mode === "compact") await scroll.screenshot({ path: testInfo.outputPath("pinned-amount.png") });
+    await revealAmount();
+    await expect(amount).toHaveCSS("opacity", "1");
+    await expect(pinned).toBeHidden();
+  }
+});
+
 for (const locale of ["ms", "en"] as const) {
   test(`Collection table headings follow the saved ${locale} language in all desktop views`, async ({ page, baseURL }, testInfo) => {
     await page.setViewportSize({ width: 1100, height: 850 });
-    await installFixture(page, baseURL, { count: 2, theme: locale === "ms" ? "light" : "dark" });
+    await installFixture(page, baseURL, { count: 2, receipts: 2, theme: locale === "ms" ? "light" : "dark" });
     await page.addInitScript((language) => localStorage.setItem("sqr.auth.locale", language), locale);
     await openRecords(page);
+    const receiptName = locale === "ms" ? "Lihat 2 resit untuk Synthetic Customer 1" : "View 2 receipts for Synthetic Customer 1";
+    await expect(page.getByRole("button", { name: receiptName, exact: true })).toHaveText(locale === "ms" ? "2 resit" : "2 receipts");
+    const identifiers = page.getByRole("table").locator("dl").first();
+    await expect(identifiers.locator("dt")).toHaveText(locale === "ms" ? ["Kad", "Akaun"] : ["Card", "Account"]);
+    const [card, account] = await identifiers.locator("dd").all();
+    expect((await bounds(card!)).x).toBeCloseTo((await bounds(account!)).x, 0);
+    expect((await bounds(account!)).y - (await bounds(card!)).y).toBeLessThan(32);
     const compact = locale === "ms"
       ? ["No.", "Nama pelanggan", "Kad / Akaun", "Jumlah", "Tarikh bayaran", "Resit", "Nama panggilan staf", "Tindakan"]
       : ["No.", "Customer Name", "Card / Account", "Amount", "Payment date", "Receipt", "Staff Nickname", "Actions"];
@@ -414,10 +514,14 @@ for (const locale of ["ms", "en"] as const) {
   });
 }
 
-test("Collection names open the selected read-only row even when two customers have the same name", async ({ page, baseURL }) => {
+for (const locale of ["ms", "en"] as const) test(`Collection names open the selected read-only row in ${locale} even with duplicate names`, async ({ page, baseURL }) => {
+  const en = locale === "en";
+  await page.addInitScript(value => localStorage.setItem("sqr.auth.locale", value), locale);
   const name = "Synthetic Customer";
   const fixture = await installFixture(page, baseURL, {
-    count: 2, role: "manager", recordOverrides: { customerName: name, cardNumber: "••••0993" },
+    count: 2, role: "manager", recordOverrides: {
+      customerName: name, cardNumber: "••••0993", sourceFilename: "", icNumber: "", cpStatus: "unverified",
+    },
   });
   await openRecords(page);
   const triggers = page.getByRole("button", { name, exact: true });
@@ -427,14 +531,19 @@ test("Collection names open the selected read-only row even when two customers h
   await expect(dialog.getByText("SYNTHETIC-ACCOUNT-2", { exact: true })).toBeVisible();
   await expect(dialog.getByText("••••0993", { exact: true })).toBeVisible();
   await expect(dialog).not.toContainText("SYNTHETIC-ACCOUNT-1");
-  const previous = dialog.getByRole("button", { name: "Rekod sebelumnya" });
-  const next = dialog.getByRole("button", { name: "Rekod seterusnya" });
+  const previous = dialog.getByRole("button", { name: en ? "Previous record" : "Rekod sebelumnya" });
+  const next = dialog.getByRole("button", { name: en ? "Next record" : "Rekod seterusnya" });
+  await expect(dialog.getByText(en ? "Record 2 of 2" : "Rekod 2 daripada 2", { exact: true })).toBeAttached();
   await expect(next).toBeDisabled();
   await previous.press("Enter");
   await expect(dialog.getByText("SYNTHETIC-ACCOUNT-1", { exact: true })).toBeVisible();
   await expect(previous).toBeDisabled();
   await expect(dialog.getByRole("button")).toHaveCount(3);
-  await expect(dialog.getByText("Tiada resit", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(en ? "No receipts" : "Tiada resit", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(en ? "Unverified" : "Belum disahkan", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(en ? "Source not recorded" : "Sumber tidak direkodkan", { exact: true })).toBeVisible();
+  const icNumber = dialog.getByText(en ? "IC Number" : "No. kad pengenalan", { exact: true }).locator("+ dd");
+  await expect(icNumber).toHaveText(en ? "No information" : "Tiada maklumat");
   await page.keyboard.press("Escape");
   await expect(triggers.nth(0)).toBeFocused();
   expect(fixture.mutations).toEqual([]);
@@ -496,7 +605,7 @@ for (const width of [390, 1366]) {
     await expect(last.getByText("SYNTHETIC-ACCOUNT-52", { exact: true })).toBeVisible();
     expect(new URLSearchParams(fixture.listRequests.at(-1)).get("search")).toBe("Synthetic Customer");
     await last.screenshot({ path: testInfo.outputPath("record-navigation.png") });
-    await last.getByRole("button", { name: "Close", exact: true }).click();
+    await last.getByRole("button", { name: "Tutup", exact: true }).click();
     await expect(page.getByRole("button", { name: "Synthetic Customer 52", exact: true })).toBeFocused();
     await page.getByLabel("Search", { exact: true }).fill("Customer 1");
     await page.getByRole("button", { name: "Synthetic Customer 1", exact: true }).click();
@@ -504,7 +613,7 @@ for (const width of [390, 1366]) {
     const nextMatch = page.getByRole("dialog", { name: "Synthetic Customer 10", exact: true });
     await expect(nextMatch).toBeVisible();
     await expect(nextMatch.getByText("2 / 11", { exact: true })).toBeVisible();
-    await nextMatch.getByRole("button", { name: "Close", exact: true }).click();
+    await nextMatch.getByRole("button", { name: "Tutup", exact: true }).click();
     await expect(page.getByRole("button", { name: "Synthetic Customer 10", exact: true })).toBeFocused();
     expect(fixture.mutations).toEqual([]);
   });
@@ -702,7 +811,8 @@ test("Collection record load failure offers retry without claiming that no recor
 for (const theme of ["light", "dark"] as const) {
   test(`Collection desktop actions leave the payment date readable in ${theme} mode`, async ({ page, baseURL }, testInfo) => {
     await page.setViewportSize({ width: 1100, height: 850 });
-    await installFixture(page, baseURL, { theme, count: 20 });
+    await installFixture(page, baseURL, { theme, count: 20, receipts: 2 });
+    if (theme === "dark") await page.addInitScript(() => localStorage.setItem("sqr.auth.locale", "en"));
     await openRecords(page);
     const table = page.getByRole("table", { name: "Collection records", exact: true });
     const row = table.locator("tbody tr").first();
@@ -720,12 +830,39 @@ for (const theme of ["light", "dark"] as const) {
       return text.getBoundingClientRect().right;
     });
     expect(dateRight).toBeLessThanOrEqual((await bounds(action.locator(".."))).x);
+    const receipt = row.getByRole("button", {
+      name: theme === "dark" ? "View 2 receipts for Synthetic Customer 1" : "Lihat 2 resit untuk Synthetic Customer 1",
+      exact: true,
+    });
+    await table.locator("..").scrollIntoViewIfNeeded();
+    const isClear = () => receipt.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const viewport = button.closest("table")!.parentElement!;
+      const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
+      const centerY = (box.top + box.bottom) / 2;
+      return box.left - 4 >= left && box.right + 4 <= left + viewport.clientWidth
+        && [box.left + 2, box.right - 2].every(x => button.contains(document.elementFromPoint(x, centerY)));
+    });
+    // The right-hand action cell used to paint over the end of the receipt button.
+    expect(await isClear()).toBe(true);
+    await row.getByRole("button", { name: "Synthetic Customer 1", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(receipt).toBeFocused();
+    expect(await isClear()).toBe(true);
     await testInfo.attach("compact-actions", { body: await table.locator("..").screenshot({ path: testInfo.outputPath("compact-actions.png") }), contentType: "image/png" });
-    await action.focus();
+    await page.keyboard.press("Tab");
+    await expect(action).toBeFocused();
     await action.press("Enter");
     await expect(page.getByRole("menuitem", { name: "Edit", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(action).toBeFocused();
+    await action.press("Shift+Tab");
+    await expect(receipt).toBeFocused();
+    expect(await isClear()).toBe(true);
+    await page.getByRole("button", { name: "Lengkap", exact: true }).click();
+    await row.getByRole("button", { name: "Synthetic Customer 1", exact: true }).press("Tab");
+    await expect(receipt).toBeFocused();
+    expect(await isClear()).toBe(true);
     await page.setViewportSize({ width: 1920, height: 1080 });
     await expect(label).toBeVisible();
   });
@@ -756,7 +893,12 @@ for (const theme of ["light", "dark"] as const) for (const viewport of [{ width:
   const actionBounds = await bounds(actions);
   // Classic scrollbars occupy space beside the pinned action column.
   const contentRight = await scroll.evaluate((node) => node.getBoundingClientRect().left + node.clientLeft + node.clientWidth);
-  expect(Math.abs(actionBounds.x + actionBounds.width - contentRight)).toBeLessThan(3);
+  if (viewport.width === 1024) {
+    await expect(actions).toHaveCSS("position", "static");
+    expect(actionBounds.x).toBeGreaterThan(contentRight);
+  } else {
+    expect(Math.abs(actionBounds.x + actionBounds.width - contentRight)).toBeLessThan(3);
+  }
   const header = scroll.getByRole("columnheader", { name: "Nama pelanggan", exact: true });
   const headerTop = (await bounds(header)).y;
   await scroll.evaluate((element) => { element.scrollTop = 220; });
@@ -839,7 +981,7 @@ for (const width of [1366, 390]) test(`Collection polish manager receipt return 
     await modes.getByRole("button", { name: "Ringkas", exact: true }).click();
   }
   const row = page.getByTestId("collection-records-page").locator(width < 768 ? "article" : "tbody tr").first();
-  const launcher = row.getByRole("button", { name: width < 768 ? "View Receipt" : "View", exact: true });
+  const launcher = row.getByRole("button", { name: width < 768 ? "View Receipt" : "Lihat 1 resit untuk Synthetic Customer 1", exact: true });
   await launcher.scrollIntoViewIfNeeded();
   await launcher.focus();
   const before = await recordScrollPositions(page);
@@ -869,7 +1011,7 @@ for (const theme of ["light", "dark"] as const) test(`Collection return ${theme}
   await table.evaluate((element) => { element.scrollTop = 220; element.scrollLeft = element.scrollWidth; });
   const recordA = table.locator("tbody tr").nth(8);
   const recordB = table.locator("tbody tr").nth(9);
-  const receiptA = recordA.getByRole("button", { name: "View", exact: true });
+  const receiptA = recordA.getByRole("button", { name: "Lihat 1 resit untuk Synthetic Customer 9", exact: true });
   await receiptA.scrollIntoViewIfNeeded();
   await receiptA.focus();
   const beforeReceipt = await recordScrollPositions(page);
@@ -1095,7 +1237,7 @@ test("Collection return restores a nested View All receipt to its own record", a
   await expect(table.locator("tbody tr")).toHaveCount(2);
   const recordA = table.locator("tbody tr").nth(0);
   const recordB = table.locator("tbody tr").nth(1);
-  await recordA.getByRole("button", { name: "View", exact: true }).click();
+  await recordA.getByRole("button", { name: "Lihat 1 resit untuk Synthetic Customer 1", exact: true }).click();
   const preview = await expectReceiptImage(page);
   await page.keyboard.press("Escape");
   await expect(preview).toHaveCount(0);
@@ -1108,7 +1250,7 @@ test("Collection return restores a nested View All receipt to its own record", a
   await viewAllLauncher.click();
   const viewAll = page.getByRole("dialog", { name: "Senarai Penuh Rekod Collection", exact: true });
   await expect(viewAll.locator("tbody tr")).toHaveCount(2);
-  const nestedReceipt = viewAll.locator("tbody tr").nth(1).getByRole("button", { name: "View", exact: true });
+  const nestedReceipt = viewAll.locator("tbody tr").nth(1).getByRole("button", { name: "Lihat 1 resit untuk Synthetic Customer 2", exact: true });
   await nestedReceipt.scrollIntoViewIfNeeded();
   const viewAllScroll = () => viewAll.locator(".overflow-auto").evaluateAll((elements) => elements.map((element) => ({
     left: element.scrollLeft, top: element.scrollTop,

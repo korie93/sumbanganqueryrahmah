@@ -79,6 +79,7 @@ test("SearchRepository.searchGlobalDataRows avoids exact counts on normal result
           id: "row-1",
           import_id: "import-1",
           json_data_jsonb: { name: "Alice" },
+          isLatestCollectionSource: true,
           import_name: "Import Alpha",
           import_filename: "alpha.csv",
         },
@@ -114,6 +115,7 @@ test("SearchRepository.searchGlobalDataRows avoids exact counts on normal result
           importId: "import-1",
           importName: "Import Alpha",
           importFilename: "alpha.csv",
+          isLatestCollectionSource: true,
           jsonDataJsonb: { name: "Alice" },
         },
         {
@@ -121,6 +123,7 @@ test("SearchRepository.searchGlobalDataRows avoids exact counts on normal result
           importId: "import-1",
           importName: "Import Alpha",
           importFilename: "alpha.csv",
+          isLatestCollectionSource: false,
           jsonDataJsonb: { name: "Alicia" },
         },
       ],

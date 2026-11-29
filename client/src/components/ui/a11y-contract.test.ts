@@ -170,7 +170,8 @@ test("modal shells use Radix focus-managed primitives and labelled close control
 
   assert.match(dialogSource, /import \* as DialogPrimitive from "@radix-ui\/react-dialog"/);
   assert.match(dialogSource, /<DialogPrimitive\.Content/);
-  assert.match(dialogSource, /<DialogPrimitive\.Close aria-label="Close"/);
+  assert.match(dialogSource, /closeButtonLabel = "Close"/);
+  assert.match(dialogSource, /<DialogPrimitive\.Close aria-label=\{closeButtonLabel\}/);
   assert.match(sheetSource, /import \* as SheetPrimitive from "@radix-ui\/react-dialog"/);
   assert.match(sheetSource, /<SheetPrimitive\.Content/);
   assert.match(sheetSource, /<SheetPrimitive\.Close aria-label="Close"/);

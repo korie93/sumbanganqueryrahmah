@@ -33,6 +33,7 @@ export function buildCollectionRecordsPageViewModel(
     },
     toolbar: controller.toolbar,
     table: {
+      sort: controller.table.sort,
       loadingRecords: controller.table.loadingRecords,
       visibleRecords: controller.table.visibleRecords,
       paginatedRecords: controller.table.paginatedRecords,
@@ -48,6 +49,7 @@ export function buildCollectionRecordsPageViewModel(
     deleteDialog: controller.deleteDialog,
     purgeDialog: controller.purgeDialog,
     viewAll: {
+      sort: controller.viewAll.sort,
       open: controller.viewAll.open,
       loading: controller.viewAll.loading,
       pageFailed: controller.viewAll.pageFailed,

@@ -249,23 +249,30 @@ for (const [width, theme] of [[320, "dark"], [390, "light"], [800, "light"], [10
       }
       const dialog = page.getByRole("dialog", { name, exact: true });
       await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAccessibleDescription(en ? "Details for record #1" : "Butiran rekod #1");
+      const close = dialog.getByRole("button", { name: en ? "Close" : "Tutup", exact: true });
+      await expect(close).toBeVisible();
       if (width < 768) {
-        const close = dialog.getByRole("button", { name: "Close", exact: true });
         await expect(close).toHaveCSS("width", "44px");
         await expect(close).toHaveCSS("height", "44px");
       }
+      const paidLabel = en ? "Amount paid" : "Jumlah dibayar";
+      await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(en
+        ? ["Payment", "Receipt amount breakdown", "Other details", "Match and source"]
+        : ["Bayaran", "Pecahan amaun resit", "Butiran lain", "Padanan dan sumber"]);
       await expect(dialog).toContainText("14/10/2026");
       await expect(dialog.locator("dt")).toHaveCount(15);
-      await expect(dialog.locator("dl").first().locator("dt")).toHaveText([cardLabel, accountLabel, "Jumlah dibayar", "Tarikh bayaran"]);
+      await expect(dialog.locator("dl").first().locator("dt")).toHaveText([cardLabel, accountLabel, paidLabel, en ? "Payment date" : "Tarikh bayaran"]);
       for (const value of ["00009007199254740993", "SYNTHETIC-ID", "SYNTHETIC-ACCOUNT", "SYNTHETIC-PHONE", "Synthetic source.xlsx", nickname]) {
         await expect(dialog.getByText(value, { exact: true })).toHaveCount(1);
       }
-      const payment = dialog.locator("dt").filter({ hasText: /^Jumlah dibayar$/ }).locator("+ dd");
+      const payment = dialog.getByText(paidLabel, { exact: true }).locator("+ dd");
+      const due = dialog.getByText(en ? "Total due" : "Jumlah perlu dibayar", { exact: true }).locator("+ dd");
       await expect(payment).toHaveCSS("font-weight", "600");
-      await expect(dialog.getByText("TOTAL DUE", { exact: true }).locator("+ dd")).toHaveCSS("font-weight", "400");
-      await expect(dialog.getByText("TOTAL DUE", { exact: true }).locator("+ dd")).toHaveText(missing);
-      await expect(dialog.getByText("Billing Principal (OSP)", { exact: true }).locator("+ dd")).toHaveText(/RM\s*0\.00/);
-      await expect(dialog.getByText("Match", { exact: true }).locator("+ dd")).toHaveText(en ? "0%" : missing);
+      await expect(due).toHaveCSS("font-weight", "400");
+      await expect(due).toHaveText(missing);
+      await expect(dialog.getByText(en ? "Billing Principal (OSP)" : "Prinsipal bil (OSP)", { exact: true }).locator("+ dd")).toHaveText(/RM\s*0\.00/);
+      await expect(dialog.getByText(en ? "Match" : "Padanan", { exact: true }).locator("+ dd")).toHaveText(en ? "0%" : missing);
       for (const label of [accountLabel, cardLabel, sourceLabel]) {
         const fullWidth = await dialog.getByText(label, { exact: true }).evaluate(term => {
           const item = term.parentElement!;
@@ -277,14 +284,14 @@ for (const [width, theme] of [[320, "dark"], [390, "light"], [800, "light"], [10
       if (mode === "list") await page.screenshot({ path: testInfo.outputPath(`record-details-${width}.png`) });
       if (mode === "all") {
         expect(fixture.views).toEqual([]);
-        const receipt = dialog.getByRole("button", { name: "Lihat 3 resit", exact: true });
+        const receipt = dialog.getByRole("button", { name: en ? "View 3 receipts" : "Lihat 3 resit", exact: true });
         await receipt.click();
         await expectImage(page.getByRole("dialog", { name: "Receipt Preview", exact: true }));
         await page.keyboard.press("Escape");
         await expect(receipt).toBeFocused();
       }
       await dialog.getByText(sourceLabel, { exact: true }).scrollIntoViewIfNeeded();
-      if (mode === "all") await dialog.getByRole("button", { name: "Close" }).click();
+      if (mode === "all") await close.click();
       else await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
@@ -321,10 +328,11 @@ for (const [width, role] of [[320, "user"], [1366, "superuser"]] as const) {
       await dialog.getByRole("button", { name: "Cuba semula" }).click();
     }
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const breakdown = toggle.locator("xpath=ancestor::section[1]");
     for (const [term, amount] of [
       ["Bayaran direkodkan", /RM\s*3,250\.00/], ["Jumlah perlu dibayar", /RM\s*250\.00/],
       ["Resit unik bagi rekod ini", /RM\s*250\.00/], ["Resit dikongsi dengan rekod lain", /RM\s*3,000\.00/],
-    ] as const) await expect(dialog.getByText(term, { exact: true }).locator("+ dd")).toHaveText(amount);
+    ] as const) await expect(breakdown.getByText(term, { exact: true }).locator("+ dd")).toHaveText(amount);
     await expect(dialog.getByText(/Resit yang belum dapat dibandingkan: 1/)).toBeAttached();
     const link = dialog.getByText(/ID synthetic-peer-id/);
     if (staff) {
@@ -390,7 +398,7 @@ for (const width of [320, 1366]) {
     if (phone) {
       expect(right.y).toBeGreaterThanOrEqual(left.y + left.height);
       expect(right.x).toBe(left.x);
-      await expect(pair.getByRole("button", { name: "Close", exact: true })).toHaveCSS("width", "44px");
+      await expect(pair.getByRole("button", { name: "Tutup", exact: true })).toHaveCSS("width", "44px");
     } else {
       expect(right.x).toBeGreaterThan(left.x + left.width);
       expect(right.y).toBe(left.y);
@@ -507,7 +515,7 @@ test("Receipt comparison handles a removed match", async ({ page, baseURL }) => 
 async function openPreview(page: Page) {
   await page.goto("/collection/records");
   await expect(page.getByTestId("collection-records-page")).toBeVisible();
-  const launcher = page.getByRole("button", { name: /^View(?: Receipt)? \(3\)$/, exact: false });
+  const launcher = page.getByRole("button", { name: /^(?:View Receipt \(3\)|Lihat 3 resit untuk Synthetic Viewer Customer|View 3 receipts for Synthetic Viewer Customer)$/ });
   await launcher.scrollIntoViewIfNeeded();
   await launcher.focus();
   await page.keyboard.press("Enter");

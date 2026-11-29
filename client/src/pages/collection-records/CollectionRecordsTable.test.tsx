@@ -143,7 +143,7 @@ test("desktop collection preserves full identifiers and receipt access with perm
   assert.match(markup, /0123456789/);
   assert.match(markup, /aria-label="Actions for record 51"/);
   assert.match(markup, /aria-haspopup="menu"/);
-  assert.match(markup, />View<\/button>/);
+  assert.match(markup, /aria-label="Lihat 1 resit untuk Siti Aminah"/);
   assert.doesNotMatch(render(false, false), /aria-label="Actions for record/);
   assert.match(render(false, true), /aria-label="Actions for record 51"/);
 });
@@ -158,7 +158,7 @@ test("full records table explains an unverified payment with a duplicate receipt
     pageOffset: 0, canEdit: false, onViewReceipt: () => {}, onEdit: () => {},
     onDelete: () => {}, canDeleteRow: () => false,
   }));
-  assert.match(markup, /Unverified · Semak resit pendua<\/td>/);
+  assert.match(markup, /Belum disahkan · Semak resit pendua<\/td>/);
 });
 
 for (const layout of ["desktop", "mobile"] as const) {
@@ -252,13 +252,13 @@ test("desktop defaults to eight compact columns with complete authorized Account
   assert.deepEqual(getDesktopHeaders(markup), [
     "No.", "Nama pelanggan", "Kad / Akaun", "Jumlah", "Tarikh bayaran", "Resit", "Nama panggilan staf", "Tindakan",
   ]);
-  assert.match(markup, /collection-records-table--compact min-w-\[64rem\] table-fixed/);
-  assert.match(markup, /<dt[^>]*>Nombor akaun<\/dt><dd>0000007788<\/dd>/);
-  assert.match(markup, /<dt[^>]*>Nombor kad<\/dt><dd>00009007199254740993<\/dd>/);
-  assert.match(markup, /<dl class="space-y-1\.5 whitespace-normal wrap-anywhere"/);
-  assert.match(markup, /<td[^>]*whitespace-normal wrap-anywhere[^>]*>SW\.AFIQAH_1332<\/td>/);
+  assert.match(markup, /collection-records-table--compact min-w-\[64rem\]/);
+  assert.match(markup, /<dt[^>]*>Akaun<\/dt><dd>0000007788<\/dd>/);
+  assert.match(markup, /<dt[^>]*>Kad<\/dt><dd>00009007199254740993<\/dd>/);
+  assert.match(markup, /<dl class="collection-records-identifiers"/);
+  assert.match(markup, /<td[^>]*collection-records-table-value[^>]*>SW\.AFIQAH_1332<\/td>/);
   assert.doesNotMatch(markup, /880101105432|0123456789|No\. kad pengenalan|Telefon pelanggan|Jumlah perlu dibayar/);
-  assert.match(markup, />View<\/button>/);
+  assert.match(markup, />1 resit<\/button>/);
   assert.match(markup, /aria-label="Actions for record 1"/);
   assert.equal((markup.match(/<td\b/g) ?? []).length, 8);
 });
@@ -295,7 +295,7 @@ test("compact desktop omits Actions when no row is editable or deletable without
   assert.equal(getDesktopHeaders(markup).length, 7);
   assert.equal((markup.match(/<td\b/g) ?? []).length, 7);
   assert.doesNotMatch(markup, /Tindakan|Actions|collection-records-table-actions|collection-records-table-scroll--actions/);
-  assert.match(markup, />View<\/button>/);
+  assert.match(markup, />1 resit<\/button>/);
   for (const access of [{ canEdit: true, canDeleteRow: () => false }, { canEdit: false, canDeleteRow: () => true }]) {
     const allowedMarkup = renderDesktopRecords(access);
     assert.equal(getDesktopHeaders(allowedMarkup).length, 8);
@@ -324,6 +324,6 @@ test("compact desktop retains per-row delete checks and last-opened markers by s
 
 test("compact desktop uses existing placeholders for missing Account or Card identifiers", () => {
   const markup = renderDesktopRecords({ paginatedRecords: [{ ...collectionRecord, accountNumber: "", cardNumber: null }] });
-  assert.match(markup, /<dt[^>]*>Nombor akaun<\/dt><dd>-<\/dd>/);
-  assert.match(markup, /<dt[^>]*>Nombor kad<\/dt><dd>-<\/dd>/);
+  assert.match(markup, /<dt[^>]*>Akaun<\/dt><dd>-<\/dd>/);
+  assert.match(markup, /<dt[^>]*>Kad<\/dt><dd>-<\/dd>/);
 });

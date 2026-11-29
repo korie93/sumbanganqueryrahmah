@@ -2,8 +2,9 @@ import { useContext } from "react";
 import { CollectionRecordsTranslation } from "./collection-records-translation";
 import { CollectionRecordName } from "./CollectionRecordName";
 import { CollectionPageCheckbox, CollectionRecordCheckbox } from "./CollectionSelectionCheckbox";
-import { Eye } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CollectionAmountHeading } from "./CollectionAmountHeading";
+import { CollectionSortHeading } from "./CollectionSortHeading";
+import { CollectionReceiptCountButton } from "./CollectionReceiptCountButton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CollectionRecordsTableProps } from "@/pages/collection-records/CollectionRecordsTable";
 import { buildCollectionRecordRowAriaLabel } from "@/pages/collection-records/collection-record-row-aria";
@@ -25,6 +26,7 @@ type CollectionRecordsDesktopTableProps = CollectionRecordsTableProps & {
 };
 
 export function CollectionRecordsDesktopTable({
+  sort,
   loadingRecords,
   visibleRecords,
   paginatedRecords,
@@ -40,7 +42,7 @@ export function CollectionRecordsDesktopTable({
 }: CollectionRecordsDesktopTableProps) {
   const t = useContext(CollectionRecordsTranslation);
   const missing = t("common.collection.records.missing");
-  if (loadingRecords || visibleRecords.length === 0) {
+  if ((loadingRecords && !sort) || visibleRecords.length === 0) {
     return (
       <div role="status" className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
         {loadingRecords ? "Loading records..." : "No collection records found."}
@@ -56,7 +58,7 @@ export function CollectionRecordsDesktopTable({
     <div className="table-scroll-frame @container">
       <Table
         aria-label="Collection records"
-        className={cn("text-sm", isCompact ? "collection-records-table--compact min-w-[64rem] table-fixed" : "min-w-[2140px]")}
+        className={cn("text-sm", isCompact ? "collection-records-table--compact min-w-[64rem]" : "min-w-[2140px]")}
         containerProps={{
           role: "region",
           "aria-label": "Collection records, scroll to view more columns and rows",
@@ -67,18 +69,18 @@ export function CollectionRecordsDesktopTable({
           <TableRow>
             <TableHead className="collection-records-table-number sticky top-0 border-b border-border/70 bg-muted">No.</TableHead>
             <TableHead className="collection-records-table-identity sticky top-0 border-b border-border/70 bg-muted">
-              <div className="flex min-w-0 items-center gap-1"><CollectionPageCheckbox records={paginatedRecords} />{t("common.collection.records.customerName")}</div>
+              <div className="flex min-w-0 items-center gap-1"><CollectionPageCheckbox records={loadingRecords ? [] : paginatedRecords} />{t("common.collection.records.customerName")}</div>
             </TableHead>
             {isCompact ? (
-              <TableHead className="sticky top-0 z-[var(--z-sticky-header)] w-52 border-b border-border/70 bg-muted">{t("common.collection.records.cardAccount")}</TableHead>
+              <TableHead className="sticky top-0 z-[var(--z-sticky-header)] min-w-52 border-b border-border/70 bg-muted">{t("common.collection.records.cardAccount")}</TableHead>
             ) : (
               <>
                 <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted">{t("common.collection.records.cardNumber")}</TableHead>
                 <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted">{t("common.collection.records.accountNumber")}</TableHead>
               </>
             )}
-            <TableHead className={cn("sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted text-right", isCompact && "w-28")}>{t("common.collection.records.amount")}</TableHead>
-            <TableHead className={cn("sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted", isCompact && "w-28")}>{t("common.collection.receipts.paymentDate")}</TableHead>
+            <CollectionAmountHeading sort={sort} key={viewMode} hasPinnedActions={hasRowActions} className="collection-records-table-value sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted text-right" />
+            <CollectionSortHeading field="paymentDate" sort={sort} className={cn("sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted", isCompact && "w-28")} />
             <TableHead className={cn("sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted", isCompact && "w-28")}>{t("common.collection.records.receipt")}</TableHead>
             {!isCompact && (
               <>
@@ -92,18 +94,24 @@ export function CollectionRecordsDesktopTable({
                 <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted">{t("common.collection.records.match")}</TableHead>
               </>
             )}
-            <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted">{t("common.collection.records.staffNickname")}</TableHead>
+            <TableHead className="collection-records-table-value sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted">{t("common.collection.records.staffNickname")}</TableHead>
             {!isCompact && <TableHead className="sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted">{t("common.collection.records.sourceFile")}</TableHead>}
             {showActionsColumn && <TableHead className={cn("sticky top-0 z-[var(--z-sticky-header)] border-b border-border/70 bg-muted text-right", hasRowActions && "collection-records-table-actions")}>{t("common.collection.records.actions")}</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {paginatedRecords.map((record, index) => (
+          {loadingRecords ? (
+            <TableRow><TableCell colSpan={isCompact ? (showActionsColumn ? 8 : 7) : 18} className="py-6 text-center text-muted-foreground">
+              <span role="status">{t("common.collection.records.loading")}</span>
+            </TableCell></TableRow>
+          ) : paginatedRecords.map((record, index) => {
+            const amount = formatCollectionOptionalAmount(record.amount, missing);
+            return (
               <TableRow
                 key={record.id}
                 data-last-viewed={record.id === lastViewedRecordId ? "true" : undefined}
                 aria-label={buildCollectionRecordRowAriaLabel({
-                  formattedAmount: formatCollectionOptionalAmount(record.amount, missing),
+                  formattedAmount: amount,
                   formattedPaymentDate: formatIsoDateToDDMMYYYY(record.paymentDate),
                   record,
                   recordNumber: pageOffset + index + 1,
@@ -117,46 +125,30 @@ export function CollectionRecordsDesktopTable({
                     <CollectionRecordCheckbox record={record} />
                     <span className="block min-w-0 whitespace-normal wrap-anywhere"><CollectionRecordName onViewReceipt={onViewReceipt} onOpenRecord={onOpenRecord} record={record} number={pageOffset + index + 1} /></span>
                   </div>
+                  <span className="collection-records-pinned-amount" aria-hidden="true">{amount}</span>
                   {record.id === lastViewedRecordId ? <span className="sr-only">Last opened record</span> : null}
                 </TableCell>
                 {isCompact ? (
                   <TableCell className="py-2">
-                      <dl className="space-y-1.5 whitespace-normal wrap-anywhere">
-                        <div>
-                          <dt className="text-xs text-muted-foreground">{t("common.collection.records.cardNumber")}</dt>
-                          <dd>{getCollectionCardNumberLabel(record.cardNumber)}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs text-muted-foreground">{t("common.collection.records.accountNumber")}</dt>
-                          <dd>{record.accountNumber || "-"}</dd>
-                        </div>
-                      </dl>
-                    </TableCell>
+                    <dl className="collection-records-identifiers">
+                      <dt className="text-xs text-muted-foreground">{t("common.collection.records.shortCard")}</dt>
+                      <dd>{getCollectionCardNumberLabel(record.cardNumber)}</dd>
+                      <dt className="text-xs text-muted-foreground">{t("common.collection.records.shortAccount")}</dt>
+                      <dd>{record.accountNumber || "-"}</dd>
+                    </dl>
+                  </TableCell>
                 ) : (
                   <>
                     <TableCell className="py-2 whitespace-nowrap">{getCollectionCardNumberLabel(record.cardNumber)}</TableCell>
                     <TableCell className="py-2 whitespace-nowrap">{record.accountNumber || "-"}</TableCell>
                   </>
                 )}
-                <TableCell className={cn("py-2 font-medium tabular-nums text-right text-foreground", isCompact ? "whitespace-normal wrap-anywhere" : "whitespace-nowrap")}>
-                  {formatCollectionOptionalAmount(record.amount, missing)}
+                <TableCell className="collection-records-table-value collection-records-table-amount py-2 font-medium tabular-nums text-right text-foreground">
+                  {amount}
                 </TableCell>
                 <TableCell className="py-2 whitespace-nowrap">{formatIsoDateToDDMMYYYY(record.paymentDate)}</TableCell>
                 <TableCell className="py-2 whitespace-nowrap">
-                  {(record.receipts?.length || 0) > 0 ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={cn("h-9 rounded-md px-3 text-foreground", isCompact && "gap-1 whitespace-nowrap px-2")}
-                      onClick={(event) => onViewReceipt(record, event.currentTarget)}
-                    >
-                      <Eye className={cn("h-3.5 w-3.5 shrink-0", !isCompact && "mr-1.5")} />
-                      {(record.receipts?.length || 0) > 1 ? `View (${record.receipts.length})` : "View"}
-                    </Button>
-                  ) : (
-                    <span className="text-muted-foreground">-</span>
-                  )}
+                  <CollectionReceiptCountButton record={record} number={pageOffset + index + 1} onViewReceipt={onViewReceipt} />
                 </TableCell>
                 {!isCompact && (
                   <>
@@ -170,7 +162,7 @@ export function CollectionRecordsDesktopTable({
                     <TableCell className="py-2 whitespace-nowrap">{getCollectionMatchAccuracyLabel(record.sourceMatchAccuracy, missing)}</TableCell>
                   </>
                 )}
-                <TableCell className={cn("py-2", isCompact ? "whitespace-normal wrap-anywhere" : "whitespace-nowrap")}>{record.collectionStaffNickname}</TableCell>
+                <TableCell className="collection-records-table-value py-2">{record.collectionStaffNickname}</TableCell>
                 {!isCompact && <TableCell className="max-w-[240px] truncate py-2" title={getCollectionRecordSourceLabel(record)}>
                   {getCollectionRecordSourceLabel(record)}
                 </TableCell>}
@@ -187,7 +179,8 @@ export function CollectionRecordsDesktopTable({
                   ) : null}
                 </TableCell>}
               </TableRow>
-            ))}
+            );
+          })}
         </TableBody>
       </Table>
     </div>

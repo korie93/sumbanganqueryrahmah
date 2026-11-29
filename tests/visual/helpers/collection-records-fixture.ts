@@ -35,6 +35,7 @@ export async function installFixture(page: Page, baseURL: string | undefined, op
   loading?: boolean; receipts?: number; paginate?: boolean; receiptFileName?: string;
   holdSave?: boolean; saveOutcome?: "failure" | "conflict"; filterSources?: boolean;
   recordId?: (index: number) => string;
+  variedPayments?: boolean;
   recordOverrides?: Partial<ReturnType<typeof syntheticRecord>>;
 } = {}) {
   expect(baseURL).toBeTruthy();
@@ -45,6 +46,10 @@ export async function installFixture(page: Page, baseURL: string | undefined, op
   const role = options.role ?? "admin";
   const records = Array.from({ length: options.count ?? 20 }, (_, index) => ({
     ...syntheticRecord(index, options.receipts, options.recordId?.(index)),
+    ...(options.variedPayments ? {
+      amount: (index + 1).toFixed(2),
+      paymentDate: new Date(Date.UTC(2026, 9, 4 - index)).toISOString().slice(0, 10),
+    } : {}),
     ...(options.filterSources && index > 0 ? { sourceImportId: "other-synthetic-source" } : {}),
     ...options.recordOverrides,
   }));
@@ -138,6 +143,13 @@ export async function installFixture(page: Page, baseURL: string | undefined, op
         && (!classifications.length || classifications.includes(record.cpStatus))
         && (!from || record.paymentDate >= from)
         && (!to || record.paymentDate <= to));
+      if (options.variedPayments) {
+        const amountSort = url.searchParams.get("sortBy") === "amount";
+        const direction = url.searchParams.get("sortDirection") === "asc" ? 1 : -1;
+        matching.sort((a, b) => direction * (amountSort
+          ? Number(a.amount) - Number(b.amount)
+          : a.paymentDate.localeCompare(b.paymentDate)));
+      }
       const paginated = options.paginate || url.searchParams.has("page");
       const limit = paginated
         ? Number(url.searchParams.get("pageSize") ?? url.searchParams.get("limit") ?? "50")
@@ -156,7 +168,7 @@ export async function installFixture(page: Page, baseURL: string | undefined, op
       const pageRecords = matching.slice(offset, offset + limit);
       const pageNumber = Math.floor(offset / limit) + 1;
       const nextCursor = paginated && offset + limit < matching.length ? `polish-offset-${offset + limit}` : null;
-      return respond(route, { ok: true, records: pageRecords, total: matching.length, totalAmount: matching.length * 1250,
+      return respond(route, { ok: true, records: pageRecords, total: matching.length, totalAmount: matching.reduce((sum, row) => sum + Number(row.amount), 0),
         page: pageNumber, pageSize: limit, limit, offset, nextCursor,
         pagination: { mode: "hybrid", page: pageNumber, pageSize: limit, limit, offset,
           total: matching.length, totalPages: Math.max(1, Math.ceil(matching.length / limit)),

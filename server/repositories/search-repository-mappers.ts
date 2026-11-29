@@ -8,6 +8,7 @@ import { normalizeSearchJsonPayload } from "./search-repository-shared";
 
 export function mapSearchGlobalDataRow(row: SearchQueryRow): SearchGlobalDataRow {
   return {
+    isLatestCollectionSource: row.isLatestCollectionSource === true,
     id: String(row.id || ""),
     importId: String(row.import_id || ""),
     importName: typeof row.import_name === "string" ? row.import_name : null,
@@ -26,6 +27,7 @@ export function mapSearchDataRow(row: SearchQueryRow): SearchDataRow {
 
 export function mapAdvancedSearchDataRow(row: SearchQueryRow): AdvancedSearchDataRow {
   return {
+    isLatestCollectionSource: row.isLatestCollectionSource === true,
     id: String(row.id || ""),
     importId: String(row.importId || ""),
     jsonDataJsonb: normalizeSearchJsonPayload(row.jsonDataJsonb),

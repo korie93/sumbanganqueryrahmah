@@ -1,4 +1,5 @@
 import { CollectionRecordCard } from "./CollectionRecordCard";
+import type { CollectionTableSort } from "./CollectionSortHeading";
 import { CollectionRecordBrowser } from "./CollectionRecordBrowser";
 import { CollectionPageCheckbox } from "./CollectionSelectionCheckbox";
 import { Suspense, lazy, useState } from "react";
@@ -17,6 +18,7 @@ const CollectionRecordsDesktopTable = lazy(() =>
 );
 
 export interface CollectionRecordsTableProps extends CollectionRecordsEmptyStateProps {
+  sort?: CollectionTableSort | undefined;
   loadingRecords: boolean;
   visibleRecords: CollectionRecord[];
   paginatedRecords: CollectionRecord[];
@@ -51,6 +53,7 @@ export function CollectionRecordsTable(props: CollectionRecordsTableProps & { to
 }
 
 function CollectionRecordsTableView({
+  sort,
   loadingRecords,
   visibleRecords,
   paginatedRecords,
@@ -73,7 +76,7 @@ function CollectionRecordsTableView({
   // Presentation only: never stored with user data or included in list/export requests.
   const [viewMode, setViewMode] = useState<"compact" | "full">("compact");
 
-  if (loadingRecords) {
+  if (loadingRecords && (isMobile || !sort || !visibleRecords.length)) {
     return renderRecordsLoading("Loading records...");
   }
 
@@ -138,6 +141,7 @@ function CollectionRecordsTableView({
       </div>
     <Suspense fallback={renderRecordsLoading()}>
       <CollectionRecordsDesktopTable
+        sort={sort}
         viewMode={viewMode}
         loadingRecords={loadingRecords}
         visibleRecords={visibleRecords}

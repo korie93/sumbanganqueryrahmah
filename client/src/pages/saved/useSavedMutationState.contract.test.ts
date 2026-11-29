@@ -78,5 +78,5 @@ test("rename inline feedback is named, associated and wired through the Saved pa
   assert.match(dialog, /id="saved-import-rename-error" role="alert"/);
   assert.match(dialog, /closeButtonDisabled=\{renaming\}/);
   assert.match(sharedDialog, /closeButtonDisabled = false/);
-  assert.match(sharedDialog, /DialogPrimitive\.Close aria-label="Close" disabled=\{closeButtonDisabled\}/);
+  assert.match(sharedDialog, /DialogPrimitive\.Close[^>]* disabled=\{closeButtonDisabled\}/);
 });

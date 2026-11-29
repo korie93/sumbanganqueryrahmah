@@ -111,7 +111,7 @@ test("cached Collection searches still apply the Filter action and wait for load
 test("receipt smoke selects the full record view before checking Saved source provenance", async () => {
   const flowStart = smokeSource.indexOf("const checkCollectionReceiptUiFlow = async");
   const start = smokeSource.indexOf("let targetRow = await filterCollectionRecordsBySearch", flowStart);
-  const end = smokeSource.indexOf("await targetRow.getByRole(\"button\", { name: /View/ })", start);
+  const end = smokeSource.indexOf("await targetRow.getByRole(\"button\"", start);
   assert.ok(flowStart >= 0 && start > flowStart && end > start);
   const steps = [];
   let fullViewSelected = false;
