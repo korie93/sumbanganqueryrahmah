@@ -3,9 +3,11 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CollectionRecordsEmptyState, type CollectionRecordsEmptyStateProps } from "../CollectionRecordsEmptyState";
-import { CollectionRecordsTable } from "../CollectionRecordsTable";
 import { buildCollectionRecordFilterSnapshot, getCollectionRecordsRecoveryState } from "../collection-record-filters";
 import type { CollectionRecordFilters } from "../types";
+
+await import(new URL("../../../../../scripts/lib/register-client-css-test-loader.mjs", import.meta.url).href);
+const { CollectionRecordsTable } = await import("../CollectionRecordsTable");
 
 const render = (props: CollectionRecordsEmptyStateProps = {}) => renderToStaticMarkup(createElement(CollectionRecordsEmptyState, {
   onClearSearch() {}, onResetFilters() {}, onReloadRecords() {}, ...props,
