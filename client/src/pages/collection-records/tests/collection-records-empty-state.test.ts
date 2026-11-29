@@ -48,7 +48,7 @@ test("optional empty-state callbacks never create nonfunctional buttons", () => 
 
 test("loading takes precedence over empty-state recovery and mode controls", () => {
   const html = renderToStaticMarkup(createElement(CollectionRecordsTable, {
-    loadingRecords: true, recordsLoadFailed: true, visibleRecords: [], paginatedRecords: [], pageOffset: 0,
+    totalRecords: 0, loadingRecords: true, recordsLoadFailed: true, visibleRecords: [], paginatedRecords: [], pageOffset: 0,
     canEdit: false, canDeleteRow: () => false, onEdit() {}, onDelete() {}, onViewReceipt() {},
     hasSearch: true, hasFilters: true, onClearSearch() {}, onResetFilters() {},
   }));

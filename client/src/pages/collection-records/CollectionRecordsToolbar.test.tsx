@@ -46,8 +46,8 @@ test("CollectionRecordsToolbar shows two useful totals and one export menu witho
   assert.match(markup, /View All/);
   assert.match(markup, /aria-haspopup="menu"/);
   assert.match(markup, />Export</);
-  assert.match(markup, /Showing 51-100 of 146 records/);
-  assert.match(markup, /Page 2 \/ 3/);
+  assert.match(markup, /51–100 daripada 146 rekod/);
+  assert.match(markup, /Halaman 2 \/ 3/);
   assert.match(markup, /role="group" aria-label="Record Actions"/);
   assert.doesNotMatch(markup, /shadow-sm/);
   assert.doesNotMatch(markup, /text-success/);
@@ -77,7 +77,7 @@ test("collection summary does not present stale totals while the applied results
   assert.match(summary, /aria-busy="true"/);
   assert.equal((summary.match(/>—<\/dd>/g) ?? []).length, 2);
   assert.doesNotMatch(summary, /146|82,900/);
-  assert.match(markup, /Updating records\.\.\./);
+  assert.match(markup, /Mengemas kini rekod…/);
   assert.match(markup, /Wait for records to finish loading before exporting\./);
 });
 

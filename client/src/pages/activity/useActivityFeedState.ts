@@ -37,6 +37,7 @@ export function useActivityFeedState({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [updatesPaused, setUpdatesPaused] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const [manualRefreshPending, setManualRefreshPending] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_ACTIVITY_PAGE_SIZE);
@@ -157,6 +158,7 @@ export function useActivityFeedState({
       } else {
         setBannedUsers([]);
       }
+      setLastUpdatedAt(Date.now());
     } catch (error) {
       if (!isActiveActivityFeedRequest(controller, requestId)) {
         return;
@@ -296,6 +298,7 @@ export function useActivityFeedState({
     loading,
     manualRefreshPending,
     updatesPaused,
+    lastUpdatedAt,
     toggleAutomaticUpdates,
     page,
     pageSize,

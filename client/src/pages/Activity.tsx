@@ -16,6 +16,7 @@ export default function Activity() {
     errorMessage,
     loading,
     updatesPaused,
+    lastUpdatedAt,
     toggleAutomaticUpdates,
     manualRefreshPending,
     actionLoading,
@@ -78,6 +79,7 @@ export default function Activity() {
         isMobile={isMobile}
         loading={loading || manualRefreshPending}
         updatesPaused={updatesPaused}
+        lastUpdatedAt={lastUpdatedAt}
         onToggleAutomaticUpdates={toggleAutomaticUpdates}
         onOpenBulkDeleteDialog={() => setBulkDeleteDialogOpen(true)}
         onRefresh={refreshCurrentView}

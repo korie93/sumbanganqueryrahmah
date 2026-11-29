@@ -32,11 +32,12 @@ test("Activity header retains moderation gate, filter state and refresh disabled
   const common = {
     activityCount: 11, canModerateActivity: false, filters: {}, isMobile: true,
     loading: true, onOpenBulkDeleteDialog: () => undefined, onRefresh: () => undefined,
-    updatesPaused: false, onToggleAutomaticUpdates: () => undefined,
+    updatesPaused: false, lastUpdatedAt: null, onToggleAutomaticUpdates: () => undefined,
     onToggleFilters: () => undefined, selectedCount: 2, showFilters: true,
   };
   const readonly = renderToStaticMarkup(createElement(ActivityPageHeader, common));
   assert.doesNotMatch(readonly, /button-bulk-delete-activity/);
+  assert.doesNotMatch(readonly, /activity-last-updated/);
   assert.match(readonly, /aria-expanded="true" aria-controls="activity-filters-panel"/);
   assert.match(readonly, /disabled=""[^>]*data-testid="button-refresh"/);
   const moderator = renderToStaticMarkup(createElement(ActivityPageHeader, { ...common, canModerateActivity: true }));

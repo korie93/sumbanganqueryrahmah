@@ -244,6 +244,7 @@ function CollectionRecordsPage({ role }: CollectionRecordsPageProps) {
         <CollectionOfflineSelection role={role} onViewReceipt={viewTableReceipt}>
           <CollectionRecordsTable
             {...viewModel.table}
+            totalRecords={viewModel.toolbar.totalRecords}
             {...recoveryState}
             previousPage={viewModel.toolbar.hasPreviousPage ? viewModel.toolbar.onPrevPage : undefined}
             nextPage={viewModel.toolbar.hasNextPage ? viewModel.toolbar.onNextPage : undefined}

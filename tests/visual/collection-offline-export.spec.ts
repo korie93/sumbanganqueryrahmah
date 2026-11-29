@@ -63,7 +63,7 @@ test("Collection offline export keeps the exact selection through pagination, se
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(selectPage(page)).toBeChecked({ indeterminate: true });
 
-  await action(page, "Next").click();
+  await action(page, "Seterusnya").click();
   await expect(checkbox(page, 51)).not.toBeChecked();
   await selectPage(page).check();
   await expect(checkbox(page, 65)).toBeChecked();
@@ -365,7 +365,7 @@ test("Collection offline Undo restores original order and totals across pages", 
   await openRecords(page);
   await checkbox(page, 2).check();
   await checkbox(page, 1).check();
-  await action(page, "Next").click();
+  await action(page, "Seterusnya").click();
   await checkbox(page, 51).check();
   await action(page, "Kosongkan pilihan").press("Enter");
   await expect(checkbox(page, 51)).not.toBeChecked();
@@ -415,7 +415,7 @@ for (const [width, theme] of [[320, "dark"], [1366, "light"]] as const) {
     });
     await openRecords(page);
     await selectPage(page).check();
-    await action(page, "Next").click();
+    await action(page, "Seterusnya").click();
     await checkbox(page, 51).check();
     await expect(checkbox(page, badNumber)).toHaveCount(0);
     await action(page, "Export pilihan (ZIP)").click();
