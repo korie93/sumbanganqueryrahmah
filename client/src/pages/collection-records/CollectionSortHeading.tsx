@@ -24,9 +24,9 @@ export function CollectionSortHeading({ field, sort, className, cellRef }: {
     <TableHead ref={cellRef} className={className} aria-sort={active ? (ascending ? "ascending" : "descending") : undefined}>
       {sort ? (
         <button type="button"
-          className="inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1 rounded-sm text-inherit hover:underline focus-visible:outline-2 focus-visible:outline-ring @min-[58rem]:whitespace-nowrap"
+          className="collection-records-sort-trigger inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1 rounded-sm text-inherit hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           onClick={() => sort.onChange(field, active && !ascending ? "asc" : "desc")}>
-          <span>{label}</span><Icon aria-hidden="true" className="size-3 shrink-0" />
+          <span>{label}</span><Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
         </button>
       ) : label}
     </TableHead>

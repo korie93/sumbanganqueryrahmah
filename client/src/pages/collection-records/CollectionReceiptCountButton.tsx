@@ -19,7 +19,7 @@ export function CollectionReceiptCountButton({ record, number, onViewReceipt }: 
     <Button type="button" variant="outline" size="sm" className="h-9 gap-1 whitespace-nowrap rounded-md px-2 text-foreground"
       aria-label={t("common.collection.records.viewCustomerReceipts", { receipts, customer })}
       onClick={(event) => onViewReceipt(record, event.currentTarget)}>
-      <Eye aria-hidden="true" className="size-3.5 shrink-0" />
+      <Eye aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
       {receipts}
     </Button>
   );

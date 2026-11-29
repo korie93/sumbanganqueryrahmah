@@ -18,6 +18,12 @@
   padding-inline: var(--spacing-3);
 }
 
+@container (min-width: 58rem) {
+  .collection-records-sort-trigger {
+    white-space: nowrap;
+  }
+}
+
 /* Currency and staff identifiers need one intrinsic-width track each. */
 .collection-records-table-value {
   font-size: 0.8125rem;
