@@ -54,7 +54,7 @@ export async function installFixture(page: Page, baseURL: string | undefined, op
   const fixture = {
     unexpected: [] as string[], errors: [] as string[], receiptViews: [] as string[], saves: 0,
     listRequests: [] as string[], offlineDetailViews: [] as string[], failLists: false,
-    release: () => {}, releaseSave: () => {},
+    holdLists: options.loading ?? false, release: () => {}, releaseSave: () => {},
     mutations: [] as Array<{
       fields: Record<string, string[]>;
       files: Array<{ field: string; name: string; type: string; size: number }>;
@@ -125,7 +125,7 @@ export async function installFixture(page: Page, baseURL: string | undefined, op
       if (fixture.failLists) return respond(route, {
         ok: false, code: "INTERNAL_ERROR", message: "Synthetic records unavailable.",
       }, 500);
-      if (options.loading) await gate;
+      if (fixture.holdLists) await gate;
       const search = (url.searchParams.get("search") ?? "").toLowerCase();
       const aging = (url.searchParams.get("agingBuckets") ?? "").split(",").filter(Boolean);
       const sources = (url.searchParams.get("sourceImportIds") ?? "").split(",").filter(Boolean);

@@ -1273,7 +1273,7 @@ const waitForCollectionRecordsSettled = async (page, timeoutMs = 8_000) => {
     // Filter controls are unmounted while collapsed. Observe the actual records
     // lifecycle instead, including after applying a filter closes the panel.
     await recordsPage.getByText("Loading records...", { exact: true }).waitFor({ state: "hidden", timeout: timeoutMs });
-    await recordsPage.getByText("Updating records...", { exact: true }).waitFor({ state: "hidden", timeout: timeoutMs });
+    await recordsPage.locator('[aria-busy="true"]').filter({ has: page.locator("#collection-records-page-size") }).waitFor({ state: "hidden", timeout: timeoutMs });
     return true;
   } catch {
     return false;

@@ -40,9 +40,9 @@ function renderRecordsLoading(label = "Loading records table...") {
   );
 }
 
-export function CollectionRecordsTable(props: CollectionRecordsTableProps) {
+export function CollectionRecordsTable(props: CollectionRecordsTableProps & { totalRecords: number }) {
   return (
-    <CollectionRecordBrowser records={props.paginatedRecords} offset={props.pageOffset}
+    <CollectionRecordBrowser records={props.paginatedRecords} offset={props.pageOffset} totalRecords={props.totalRecords}
       loading={props.loadingRecords} failed={props.recordsLoadFailed} previousPage={props.previousPage}
       nextPage={props.nextPage} onOpenRecord={props.onOpenRecord} onViewReceipt={props.onViewReceipt}>
       <CollectionRecordsTableView {...props} />

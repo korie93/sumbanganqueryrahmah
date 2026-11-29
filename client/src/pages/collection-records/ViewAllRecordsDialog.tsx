@@ -15,7 +15,7 @@ import { STANDARD_PAGE_SIZE_OPTIONS } from "@/components/data/AppPaginationBar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { CollectionRecord } from "@/lib/api";
 import type { ViewCollectionReceipt } from "./types";
-import { CollectionPaginationBar } from "@/pages/collection-report/CollectionPaginationBar";
+import { CollectionRecordsPagination } from "./CollectionRecordsPagination";
 import { formatAmountRM } from "@/pages/collection/utils";
 import type { CollectionAmountMyrNumber } from "@shared/collection-amount-types";
 
@@ -86,7 +86,7 @@ export function ViewAllRecordsDialog({
           <DialogTitle>Senarai Penuh Rekod Collection</DialogTitle>
           <DialogDescription>{dialogDescription}</DialogDescription>
         </DialogHeader>
-        <CollectionRecordBrowser records={viewAllRecords} offset={(page - 1) * pageSize} loading={loading} failed={pageFailed}
+        <CollectionRecordBrowser records={viewAllRecords} offset={(page - 1) * pageSize} totalRecords={viewAllSummary.totalRecords} loading={loading} failed={pageFailed}
           previousPage={page > 1 ? () => onPageChange(page - 1) : undefined}
           nextPage={page < totalPages ? () => onPageChange(page + 1) : undefined}
           onOpenRecord={onOpenRecord} onViewReceipt={onViewReceipt}>
@@ -133,16 +133,14 @@ export function ViewAllRecordsDialog({
               }
               data-floating-ai-avoid="true"
             >
-              <CollectionPaginationBar
-                disabled={loading}
-                loading={loading}
-                page={page}
-                totalPages={totalPages}
-                pageSize={pageSize}
-                pageSizeOptions={VIEW_ALL_PAGE_SIZE_OPTIONS}
-                totalItems={viewAllSummary.totalRecords}
-                onPageChange={onPageChange}
-                onPageSizeChange={onPageSizeChange}
+              <CollectionRecordsPagination
+                selectId="collection-view-all-page-size" sizes={VIEW_ALL_PAGE_SIZE_OPTIONS}
+                loadingRecords={loading} totalRecords={viewAllSummary.totalRecords}
+                pagedStart={(page - 1) * pageSize + 1} pagedEnd={(page - 1) * pageSize + viewAllRecords.length}
+                tablePage={page} totalPages={totalPages} tablePageSize={pageSize}
+                hasPreviousPage={page > 1} hasNextPage={page < totalPages}
+                onPrevPage={() => onPageChange(page - 1)} onNextPage={() => onPageChange(page + 1)}
+                onTablePageSizeChange={onPageSizeChange}
               />
             </div>
 

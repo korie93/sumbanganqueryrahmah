@@ -1,16 +1,17 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { CollectionRecord } from "@/lib/api";
 import { CollectionRecordDetailsContent, OpenCollectionRecord } from "./CollectionRecordName";
 import { CollectionRecordsTranslation } from "./collection-records-translation";
 import type { ViewCollectionReceipt } from "./types";
+import "./collection-record-navigation.css";
 
 type Props = {
   children: ReactNode;
   records: CollectionRecord[];
   offset: number;
+  totalRecords: number;
   loading: boolean;
   failed?: boolean | undefined;
   previousPage?: (() => void) | undefined;
@@ -21,7 +22,7 @@ type Props = {
 
 type PageTurn = { step: 1 | -1; offset: number; records: CollectionRecord[] };
 
-export function CollectionRecordBrowser({ children, records, offset, loading, failed, previousPage, nextPage, onOpenRecord, onViewReceipt }: Props) {
+export function CollectionRecordBrowser({ children, records, offset, totalRecords, loading, failed, previousPage, nextPage, onOpenRecord, onViewReceipt }: Props) {
   const t = useContext(CollectionRecordsTranslation);
   const list = useRef<HTMLDivElement>(null);
   const returnId = useRef<string | null>(null);
@@ -34,6 +35,7 @@ export function CollectionRecordBrowser({ children, records, offset, loading, fa
   const activeIndex = arrived ? (turn.step > 0 ? 0 : records.length - 1) : index;
   const active = records[activeIndex];
   const displayedOffset = turn && !arrived ? turn.offset : offset;
+  const position = displayedOffset + activeIndex + 1;
 
   const select = useCallback((record: CollectionRecord) => {
     returnId.current = record.id;
@@ -74,6 +76,23 @@ export function CollectionRecordBrowser({ children, records, offset, loading, fa
     setId(null);
   }
 
+  function navigationButton(step: 1 | -1) {
+    const adjacentPage = step < 0 ? previousPage : nextPage;
+    const enabled = !loading && !turn && Boolean(records[activeIndex + step] || adjacentPage);
+    const label = t(step < 0 ? "common.collection.records.previousRecord" : "common.collection.records.nextRecord");
+    const Icon = step < 0 ? ChevronLeft : ChevronRight;
+    return (
+      <button type="button" aria-label={label} aria-disabled={!enabled} className="collection-record-step"
+        onClick={() => { if (enabled) move(step); }}>
+        <span aria-hidden="true" className="grid size-6 place-items-center rounded-sm">
+          {turn?.step === step
+            ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
+            : <Icon className="size-4" />}
+        </span>
+      </button>
+    );
+  }
+
   function restoreFocus(event: Event) {
     event.preventDefault();
     const container = list.current;
@@ -92,29 +111,17 @@ export function CollectionRecordBrowser({ children, records, offset, loading, fa
         {active && (
           <CollectionRecordDetailsContent
             record={active}
-            number={displayedOffset + activeIndex + 1}
+            number={position}
             onViewReceipt={onViewReceipt}
             onCloseAutoFocus={restoreFocus}
-            navigation={(records.length > 1 || previousPage || nextPage) && (
-              <div className="flex shrink-0 gap-1" aria-busy={Boolean(turn)}>
-                {([-1, 1] as const).map((step) => {
-                  const adjacentPage = step < 0 ? previousPage : nextPage;
-                  const enabled = !loading && !turn && Boolean(records[activeIndex + step] || adjacentPage);
-                  const label = t(step < 0 ? "common.collection.records.previousRecord" : "common.collection.records.nextRecord");
-                  const Icon = step < 0 ? ChevronLeft : ChevronRight;
-                  return (
-                    <Button
-                      key={step} type="button" variant="ghost" size="icon"
-                      aria-label={label} title={label} aria-disabled={!enabled}
-                      className="aria-disabled:opacity-40"
-                      onClick={() => { if (enabled) move(step); }}
-                    >
-                      {turn?.step === step
-                        ? <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-                        : <Icon aria-hidden="true" />}
-                    </Button>
-                  );
-                })}
+            navigation={(
+              <div className="flex shrink-0 items-center gap-2 md:gap-3" aria-busy={Boolean(turn)}>
+                {totalRecords > 1 && navigationButton(-1)}
+                <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+                  <span aria-hidden="true">{position} / {totalRecords}</span>
+                  <span className="sr-only">{t("common.collection.records.position", { current: position, total: totalRecords })}</span>
+                </span>
+                {totalRecords > 1 && navigationButton(1)}
               </div>
             )}
           />

@@ -11,12 +11,19 @@ import {
 } from "@/pages/activity/activity-page-utils";
 import type { ActivityFilters } from "@/lib/api";
 
+const clockOptions = { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" } as const;
+const activityClock = {
+  ms: new Intl.DateTimeFormat("ms-MY", clockOptions),
+  en: new Intl.DateTimeFormat("en-MY", clockOptions),
+};
+
 type ActivityPageHeaderProps = {
   activityCount: number;
   canModerateActivity: boolean;
   isMobile: boolean;
   loading: boolean;
   updatesPaused: boolean;
+  lastUpdatedAt: number | null;
   onToggleAutomaticUpdates: () => void;
   onRefresh: () => void;
   onToggleFilters: () => void;
@@ -33,6 +40,7 @@ export function ActivityPageHeader({
   isMobile,
   loading,
   updatesPaused,
+  lastUpdatedAt,
   onToggleAutomaticUpdates,
   onOpenBulkDeleteDialog,
   onRefresh,
@@ -40,7 +48,7 @@ export function ActivityPageHeader({
   selectedCount,
   showFilters,
 }: ActivityPageHeaderProps) {
-  const { t } = useAuthLocale();
+  const { t, locale } = useAuthLocale();
   const UpdateIcon = updatesPaused ? Play : Pause;
   return (
     <OperationalPageHeader
@@ -49,13 +57,20 @@ export function ActivityPageHeader({
       eyebrow="Insights"
       description={getActivityPageDescription(isMobile)}
       badge={
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary" className="rounded-full px-3 py-1">
             {activityCount} matching logs
           </Badge>
           <Badge variant="outline" className="rounded-full px-3 py-1">
             {getActivityAccessLabel(canModerateActivity)}
           </Badge>
+          {lastUpdatedAt !== null && (
+            <time data-testid="activity-last-updated" className="text-xs tabular-nums text-muted-foreground" dateTime={new Date(lastUpdatedAt).toISOString()}>
+              {t(updatesPaused ? "common.activity.pausedAsOf" : "common.activity.updatedAt", {
+                time: activityClock[locale].format(lastUpdatedAt),
+              })}
+            </time>
+          )}
         </div>
       }
       actions={

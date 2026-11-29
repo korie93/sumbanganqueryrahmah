@@ -1,0 +1,46 @@
+.collection-record-step {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .collection-record-step {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+@media (hover: hover) {
+  .collection-record-step[aria-disabled="false"]:hover > span {
+    color: hsl(var(--accent-foreground));
+    background: hsl(var(--accent));
+  }
+}
+
+.collection-record-step[aria-disabled="true"] {
+  color: hsl(var(--disabled-foreground));
+  cursor: default;
+}
+
+@media (forced-colors: none) {
+  [aria-busy="false"] > .collection-record-step[aria-disabled="true"] svg { opacity: 0.6; }
+}
+
+.collection-record-step:focus-visible {
+  outline: none;
+}
+
+.collection-record-step:focus-visible > span {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+@media (forced-colors: active) {
+  .collection-record-step:focus-visible > span { outline-color: Highlight; }
+  .collection-record-step[aria-disabled="true"] { color: GrayText; }
+}

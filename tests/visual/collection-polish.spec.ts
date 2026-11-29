@@ -400,11 +400,17 @@ for (const locale of ["ms", "en"] as const) {
       : ["No.", "Customer Name", "Card Number", "Account Number", "Amount", "Payment date", "Receipt", "IC Number", "Customer Phone Number", "Batch", "Total due", "Billing Principal (OSP)", "CP Status", "Aging", "Match", "Staff Nickname", "Source File", "Actions"];
     const headers = page.getByRole("table", { name: "Collection records", exact: true }).getByRole("columnheader");
     await expect(headers).toHaveText(compact);
+    const pageSize = locale === "ms" ? "Rekod setiap halaman" : "Records per page";
+    const range = locale === "ms" ? "1–2 daripada 2 rekod" : "Showing 1–2 of 2 records";
+    await expect(page.getByLabel(pageSize, { exact: true })).toHaveValue("50");
+    await expect(page.getByText(range, { exact: true })).toBeVisible();
     await page.getByRole("table", { name: "Collection records", exact: true }).locator("..").screenshot({ path: testInfo.outputPath("compact-headings.png") });
     await page.getByRole("button", { name: "Lengkap", exact: true }).click();
     await expect(headers).toHaveText(full);
     await page.getByRole("button", { name: "View All", exact: true }).click();
     await expect(page.getByRole("dialog").getByRole("columnheader")).toHaveText(full.slice(0, -1));
+    await expect(page.getByRole("dialog").getByLabel(pageSize, { exact: true })).toHaveValue("10");
+    await expect(page.getByRole("dialog").getByText(range, { exact: true })).toBeVisible();
   });
 }
 
@@ -446,11 +452,14 @@ for (const width of [390, 1366]) {
     await page.getByRole("button", { name: "Synthetic Customer 50", exact: true }).click();
     const forward = page.getByRole("button", { name: "Rekod seterusnya", exact: true });
     const back = page.getByRole("button", { name: "Rekod sebelumnya", exact: true });
+    const position = page.getByRole("dialog").getByText("50 / 52", { exact: true });
+    await expect(position).toBeVisible();
     fixture.failLists = true;
     await forward.click();
     await expect(page.getByText("Failed to Load Records").first()).toBeVisible();
     await expect(forward).toBeEnabled();
     await expect(page.getByRole("dialog", { name: "Synthetic Customer 50", exact: true })).toBeVisible();
+    await expect(position).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByText("Failed to Load Records", { exact: true })).toBeHidden();
     fixture.failLists = false;
@@ -462,7 +471,28 @@ for (const width of [390, 1366]) {
     await forward.press("Enter");
     const last = page.getByRole("dialog", { name: "Synthetic Customer 52", exact: true });
     await expect(last).toBeVisible();
+    const counter = last.getByText("52 / 52", { exact: true });
+    await expect(counter).toBeVisible();
     await expect(forward).toBeDisabled();
+    await expect(forward).toBeFocused();
+    await forward.hover({ force: true });
+    const indicator = forward.locator("span[aria-hidden]");
+    await expect(indicator).toHaveCSS("outline-style", "solid");
+    await expect(indicator).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(forward).toHaveCSS("outline-style", "none");
+    const [prevBox, nextBox, countBox, indicatorBox] = await Promise.all([
+      bounds(back), bounds(forward), bounds(counter), bounds(indicator),
+    ]);
+    expect(indicatorBox.width).toBe(24);
+    for (const box of [prevBox, nextBox]) {
+      expect(box.width).toBe(width === 390 ? 44 : 28);
+      expect(box.height).toBe(box.width);
+      expect(Math.abs(box.y + box.height / 2 - countBox.y - countBox.height / 2)).toBeLessThan(2);
+    }
+    const leftGap = countBox.x - (prevBox.x + prevBox.width);
+    const rightGap = nextBox.x - (countBox.x + countBox.width);
+    expect(leftGap).toBeGreaterThanOrEqual(width === 390 ? 8 : 12);
+    expect(rightGap).toBeCloseTo(leftGap, 0);
     await expect(last.getByText("SYNTHETIC-ACCOUNT-52", { exact: true })).toBeVisible();
     expect(new URLSearchParams(fixture.listRequests.at(-1)).get("search")).toBe("Synthetic Customer");
     await last.screenshot({ path: testInfo.outputPath("record-navigation.png") });
@@ -473,13 +503,14 @@ for (const width of [390, 1366]) {
     await forward.click();
     const nextMatch = page.getByRole("dialog", { name: "Synthetic Customer 10", exact: true });
     await expect(nextMatch).toBeVisible();
+    await expect(nextMatch.getByText("2 / 11", { exact: true })).toBeVisible();
     await nextMatch.getByRole("button", { name: "Close", exact: true }).click();
     await expect(page.getByRole("button", { name: "Synthetic Customer 10", exact: true })).toBeFocused();
     expect(fixture.mutations).toEqual([]);
   });
 }
 
-test("Collection popup navigation crosses pages inside View All and returns to its own list", async ({ page, baseURL }) => {
+test("Collection popup navigation crosses pages inside View All and returns to its own list", async ({ page, baseURL }, testInfo) => {
   const fixture = await installFixture(page, baseURL, { count: 12, paginate: true, receipts: 1 });
   await openRecords(page);
   await page.getByRole("button", { name: "View All", exact: true }).click();
@@ -495,8 +526,33 @@ test("Collection popup navigation crosses pages inside View All and returns to i
   // Dismiss the error notification before exercising the nested dialogs' Escape order.
   await page.keyboard.press("Escape");
   fixture.failLists = false;
-  await next.click();
+  fixture.holdLists = true;
+  try {
+    await next.click();
+    const pending = page.getByRole("dialog", { name: "Synthetic Customer 10", exact: true });
+    await expect(next).toBeDisabled();
+    await expect(pending.getByText("10 / 12", { exact: true })).toBeVisible();
+  } finally {
+    fixture.release();
+  }
   const details = page.getByRole("dialog", { name: "Synthetic Customer 11", exact: true });
+  await expect(details.getByText("11 / 12", { exact: true })).toBeVisible();
+  const viewport = page.viewportSize()!;
+  const previous = details.getByRole("button", { name: "Rekod sebelumnya", exact: true });
+  for (const width of [viewport.width, 320]) {
+    await page.setViewportSize({ width, height: viewport.height });
+    await next.focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(previous).toBeFocused();
+    const [left, count, right] = await Promise.all([
+      bounds(previous), bounds(details.getByText("11 / 12", { exact: true })), bounds(next),
+    ]);
+    const minGap = width === 320 ? 8 : 12;
+    expect(count.x - left.x - left.width).toBeGreaterThanOrEqual(minGap);
+    expect(right.x - count.x - count.width).toBeGreaterThanOrEqual(minGap);
+    await details.screenshot({ path: testInfo.outputPath(`view-all-navigation-${width}.png`) });
+  }
+  await page.setViewportSize(viewport);
   const receipt = details.getByRole("button", { name: "Lihat resit", exact: true });
   await receipt.click();
   const preview = await expectReceiptImage(page);
@@ -515,11 +571,11 @@ test("Collection record modes preserve filtered page, totals and export scope wi
   await expect(table.locator("tbody tr")).toHaveCount(50);
   await page.getByLabel("Search", { exact: true }).fill("Synthetic");
   await expect.poll(() => fixture.listRequests.some((query) => new URLSearchParams(query).get("search") === "Synthetic")).toBe(true);
-  await expect(page.getByRole("button", { name: "Next", exact: true })).toBeEnabled();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Seterusnya", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Seterusnya", exact: true }).click();
   await expect(table.getByText("Synthetic Customer 51", { exact: true })).toBeVisible();
   await expect(table.locator("tbody tr")).toHaveCount(10);
-  await expect(page.getByText("Page 2 / 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Halaman 2 / 2", { exact: true })).toBeVisible();
   const requests = fixture.listRequests.length;
   const totalsPanel = page.locator("dl").filter({ has: page.getByText("Total Records", { exact: true }) });
   const totals = await totalsPanel.locator("dd").allTextContents();
@@ -527,7 +583,7 @@ test("Collection record modes preserve filtered page, totals and export scope wi
   const modes = page.getByRole("group", { name: "Paparan rekod", exact: true });
   await modes.getByRole("button", { name: "Lengkap", exact: true }).click();
   await expect(table.getByRole("columnheader")).toHaveCount(18);
-  await expect(page.getByText("Page 2 / 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Halaman 2 / 2", { exact: true })).toBeVisible();
   await expect(table.getByRole("button", { name: "Actions for record 51", exact: true })).toBeVisible();
   await expect(page.getByLabel("Search", { exact: true })).toHaveValue("Synthetic");
   expect(await totalsPanel.locator("dd").allTextContents()).toEqual(totals);
@@ -541,7 +597,7 @@ test("Collection record modes preserve filtered page, totals and export scope wi
   await page.setViewportSize({ width: 1366, height: 900 });
   await expect(modes.getByRole("button", { name: "Lengkap", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(table.getByRole("columnheader")).toHaveCount(18);
-  await expect(page.getByText("Page 2 / 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Halaman 2 / 2", { exact: true })).toBeVisible();
   await modes.getByRole("button", { name: "Ringkas", exact: true }).click();
   await expect(table.getByRole("columnheader")).toHaveCount(8);
   expect(fixture.listRequests.length).toBe(requests);
@@ -556,7 +612,7 @@ test("Collection record empty recovery clears only search before resetting other
   await openRecords(page);
   const table = page.getByRole("table", { name: "Collection records", exact: true });
   await expect(table.locator("tbody tr")).toHaveCount(50);
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Seterusnya", exact: true }).click();
   await expect(table.getByText("Synthetic Customer 51", { exact: true })).toBeVisible();
   const search = page.getByLabel("Search", { exact: true });
   await search.fill("No synthetic customer matches this search");
@@ -584,7 +640,7 @@ test("Collection record empty recovery clears only search before resetting other
   await expect(aging).toContainText("Semua aging");
   await expect(table.getByText("Synthetic Customer 1", { exact: true })).toBeVisible();
   await expect(table.locator("tbody tr")).toHaveCount(50);
-  await expect(page.getByText("Page 1 / 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Halaman 1 / 2", { exact: true })).toBeVisible();
   await expect(empty).toHaveCount(0);
   expect(fixture.saves).toBe(0);
   expect(fixture.unexpected).toEqual([]);
@@ -954,15 +1010,15 @@ test("Collection return clears the previous marker when filters or pagination ch
   await expect(table.locator("tbody tr")).toHaveCount(50);
   await expect(table.getByText("Synthetic Customer 1", { exact: true })).toBeVisible();
   await markFirstRecord();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Seterusnya", exact: true }).click();
   await expect(table.getByText("Synthetic Customer 51", { exact: true })).toBeVisible();
   await expect(table.locator("tbody tr")).toHaveCount(10);
   await expect(page.locator('[data-last-viewed="true"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "Prev", exact: true }).click();
+  await page.getByRole("button", { name: "Sebelumnya", exact: true }).click();
   await expect(table.getByText("Synthetic Customer 1", { exact: true })).toBeVisible();
   await expect(page.locator('[data-last-viewed="true"]')).toHaveCount(0);
   await markFirstRecord();
-  await page.getByLabel("Records per page", { exact: true }).selectOption("100");
+  await page.getByLabel("Rekod setiap halaman", { exact: true }).selectOption("100");
   await expect(table.locator("tbody tr")).toHaveCount(60);
   await expect(page.locator('[data-last-viewed="true"]')).toHaveCount(0);
   expect(fixture.saves).toBe(0);

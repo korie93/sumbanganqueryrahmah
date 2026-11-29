@@ -40,6 +40,7 @@ export function useActivityPageState() {
     errorMessage: dataState.errorMessage,
     loading: dataState.loading,
     updatesPaused: dataState.updatesPaused,
+    lastUpdatedAt: dataState.lastUpdatedAt,
     manualRefreshPending: dataState.manualRefreshPending,
     toggleAutomaticUpdates: dataState.toggleAutomaticUpdates,
     actionLoading: actionState.actionLoading,

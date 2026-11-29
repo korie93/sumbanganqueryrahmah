@@ -280,7 +280,7 @@ async function verifyCollection(page, { baseUrl, width, capture, diagnostics, bi
   await page.goto(`${baseUrl}/collection/records`, { waitUntil: "domcontentloaded" });
   await page.getByTestId("collection-records-page").waitFor();
   if (billingFixture) await scopeOriginalCollectionRecords(page, width);
-  await page.getByText(/^Showing .* of 59 records$/).waitFor();
+  await page.getByText(/^(?:Showing .+ of 59 records|.+ daripada 59 rekod)$/).waitFor();
   async function verifyRecordCancellation(origin, action, open) {
     for (const dismissal of ["cancel", "escape"]) {
       await open();
@@ -403,7 +403,7 @@ async function scopeOriginalCollectionRecords(page, width) {
       await filters.waitFor({ state: "hidden" });
     }
     step = "wait original 59 records";
-    await page.getByText(/^Showing .* of 59 records$/).waitFor();
+    await page.getByText(/^(?:Showing .+ of 59 records|.+ daripada 59 rekod)$/).waitFor();
   } catch (error) {
     error.redesignStep = step;
     throw error;
@@ -551,7 +551,7 @@ async function verifyCollectionExport(page, { baseUrl, width, capture, billingFi
   await page.setViewportSize({ width, height: width <= 430 ? 900 : 1000 });
   await page.goto(`${baseUrl}/collection/records`, { waitUntil: "domcontentloaded" });
   if (billingFixture) await scopeOriginalCollectionRecords(page, width);
-  await page.getByText(/^Showing .* of 59 records$/).waitFor();
+  await page.getByText(/^(?:Showing .+ of 59 records|.+ daripada 59 rekod)$/).waitFor();
   const trigger = page.getByRole("button", { name: "Export", exact: true });
   for (const format of ["Excel", "PDF"]) {
     await trigger.focus();

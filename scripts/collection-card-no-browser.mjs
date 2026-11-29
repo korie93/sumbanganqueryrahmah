@@ -16,6 +16,7 @@ export async function runCollectionCardNoBrowser({ baseUrl, username, password, 
   const externalRequests = [];
   const pageErrors = [];
   const checks = [];
+  await context.addInitScript(() => localStorage.setItem("sqr.auth.locale", "en"));
   const page = await context.newPage();
   const cardHeader = page.getByRole("table", { name: "Collection records", exact: true })
     .getByRole("columnheader", { name: /^(?:Nombor kad|Card Number)$/ });

@@ -76,8 +76,8 @@ export function CollectionRecordDetailsContent({ record, number, onViewReceipt, 
   return (
         <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="flex max-w-xl flex-col gap-0 overflow-hidden p-0 text-left aria-hidden:opacity-25 sm:p-0 motion-reduce:animate-none [&>button]:grid [&>button]:place-items-center [&>button]:size-8 max-md:[&>button]:size-[44px] max-md:[&>button]:top-1.5 max-md:[&>button]:right-2">
           <div className="min-w-0 shrink-0 px-4 pt-4 pr-16 sm:px-6 sm:pt-5 sm:pr-16">
-            <div className="flex items-start justify-between gap-2">
-              <DialogTitle aria-live="polite" aria-atomic="true" className="min-w-0 max-h-20 self-center overflow-y-auto wrap-anywhere text-lg leading-6">{name}</DialogTitle>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <DialogTitle aria-live="polite" aria-atomic="true" className="min-w-0 max-h-20 flex-[1_1_10rem] overflow-y-auto wrap-anywhere text-lg leading-6">{name}</DialogTitle>
               {navigation}
             </div>
             <DialogDescription className="sr-only">Butiran rekod {number === undefined ? record.id : `#${number}`}</DialogDescription>

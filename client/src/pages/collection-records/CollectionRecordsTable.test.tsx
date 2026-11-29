@@ -50,6 +50,7 @@ const collectionRecord: CollectionRecord = {
 test("CollectionRecordsTable renders a solid desktop table with clear actions", () => {
   const markup = renderToStaticMarkup(
     createElement(CollectionRecordsTable, {
+      totalRecords: 1,
       loadingRecords: false,
       visibleRecords: [collectionRecord],
       paginatedRecords: [collectionRecord],
@@ -69,6 +70,7 @@ test("CollectionRecordsTable renders a solid desktop table with clear actions", 
 
 test("record loading preserves its exact accessible status markup", () => {
   const markup = renderToStaticMarkup(createElement(CollectionRecordsTable, {
+    totalRecords: 1,
     loadingRecords: true,
     visibleRecords: [collectionRecord],
     paginatedRecords: [collectionRecord],
@@ -93,6 +95,7 @@ test("mobile collection opens details through the name and respects action acces
   try {
     const render = (canEdit: boolean, canDelete: boolean) => renderToStaticMarkup(
       createElement(CollectionRecordsTable, {
+        totalRecords: 1,
         loadingRecords: false,
         visibleRecords: [collectionRecord],
         paginatedRecords: [{ ...collectionRecord, cardNumber: "00009007199254740993" }],
@@ -169,12 +172,12 @@ for (const layout of ["desktop", "mobile"] as const) {
       const firstRecord = { ...collectionRecord, cardNumber: "00009007199254740993" };
       // Customer details can repeat; only the record ID identifies the opened row.
       const secondRecord = { ...firstRecord, id: "record-2" };
-      const render = (overrides: Partial<CollectionRecordsTableProps> = {}) => renderToStaticMarkup(
-        createElement(layout === "mobile" ? CollectionRecordsTable : CollectionRecordsDesktopTable, {
-          ...(layout === "desktop" ? { viewMode: "full" as const } : {}),
+      const render = (overrides: Partial<CollectionRecordsTableProps> = {}) => {
+        const props = {
           loadingRecords: false,
           visibleRecords: [firstRecord, secondRecord],
           paginatedRecords: [firstRecord, secondRecord],
+          totalRecords: 52,
           pageOffset: 50,
           canEdit: false,
           canDeleteRow: () => false,
@@ -182,8 +185,11 @@ for (const layout of ["desktop", "mobile"] as const) {
           onEdit: () => undefined,
           onDelete: () => undefined,
           ...overrides,
-        }),
-      );
+        };
+        return renderToStaticMarkup(layout === "mobile"
+          ? createElement(CollectionRecordsTable, props)
+          : createElement(CollectionRecordsDesktopTable, { ...props, viewMode: "full" }));
+      };
       const getHighlightedRecord = (markup: string) => {
         const records = markup.match(layout === "mobile" ? /<article\b[\s\S]*?<\/article>/g : /<tr\b[\s\S]*?<\/tr>/g) ?? [];
         return records.filter((recordMarkup) => recordMarkup.includes('data-last-viewed="true"'));

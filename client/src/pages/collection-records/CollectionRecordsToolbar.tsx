@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef } from "react";
 import { ChevronDown, Download, FileText } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { buildCollectionRecordsPaginationControlsState } from "@/pages/collection-records/collection-records-toolbar-utils";
+import { CollectionRecordsPagination, type RecordsPaginationProps } from "./CollectionRecordsPagination";
 import { formatAmountRM } from "@/pages/collection/utils";
 import type { CollectionAmountMyrNumber } from "@shared/collection-amount-types";
 
@@ -12,9 +12,8 @@ const CollectionRecordsPurgeSummaryCard = lazy(() =>
   })),
 );
 
-export interface CollectionRecordsToolbarProps {
+export interface CollectionRecordsToolbarProps extends RecordsPaginationProps {
   summary: { totalRecords: number; totalAmount: CollectionAmountMyrNumber };
-  loadingRecords: boolean;
   viewAllLoading: boolean;
   exportingExcel: boolean;
   exportingPdf: boolean;
@@ -26,21 +25,10 @@ export interface CollectionRecordsToolbarProps {
     eligibleRecords: number;
     totalAmount: CollectionAmountMyrNumber;
   } | null;
-  pagedStart: number;
-  pagedEnd: number;
-  totalRecords: number;
-  tablePage: number;
-  totalPages: number;
-  tablePageSize: number;
-  hasNextPage: boolean;
-  hasPreviousPage: boolean;
   onOpenViewAll: () => void;
   onOpenPurgeDialog: () => void;
   onExportExcel: () => void;
   onExportPdf: () => void;
-  onTablePageSizeChange: (value: number) => void;
-  onPrevPage: () => void;
-  onNextPage: () => void;
 }
 
 function CollectionRecordsPurgeSummaryCardFallback() {
@@ -57,21 +45,11 @@ export function CollectionRecordsToolbar({
   purgeSummaryLoading,
   purgingOldRecords,
   purgeSummary,
-  pagedStart,
-  pagedEnd,
-  totalRecords,
-  tablePage,
-  totalPages,
-  tablePageSize,
-  hasNextPage,
-  hasPreviousPage,
   onOpenViewAll,
   onOpenPurgeDialog,
   onExportExcel,
   onExportPdf,
-  onTablePageSizeChange,
-  onPrevPage,
-  onNextPage,
+  ...pagination
 }: CollectionRecordsToolbarProps) {
   const exportBusy = exportingExcel || exportingPdf;
   const exportDisabledReason = exportBusy
@@ -91,16 +69,6 @@ export function CollectionRecordsToolbar({
       trigger.focus({ preventScroll: true });
     }
   }, [exportBusy, loadingRecords]);
-  const paginationControls = buildCollectionRecordsPaginationControlsState({
-    hasNextPage,
-    hasPreviousPage,
-    loadingRecords,
-  });
-  const visibleRangeLabel =
-    totalRecords > 0 && pagedEnd >= pagedStart ? `${pagedStart}-${pagedEnd}` : "0";
-  const paginationBusyProps = paginationControls.paginationBusy
-    ? { "aria-busy": "true" as const }
-    : {};
 
   return (
     <>
@@ -199,59 +167,9 @@ export function CollectionRecordsToolbar({
         </Suspense>
       ) : null}
 
-      <div
-        className="flex flex-col gap-3 border-t border-border py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
-        data-floating-ai-avoid="true"
-        {...paginationBusyProps}
-      >
-        <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">
-            {paginationControls.paginationBusy
-              ? "Updating records..."
-              : `Showing ${visibleRangeLabel} of ${totalRecords} records`}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <label className="sr-only" htmlFor="collection-records-page-size">
-            Records per page
-          </label>
-          <select
-            id="collection-records-page-size"
-            name="collectionRecordsPageSize"
-            value={String(tablePageSize)}
-            onChange={(event) => onTablePageSizeChange(Number(event.target.value))}
-            disabled={paginationControls.pageSizeDisabled}
-            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm sm:h-9 sm:w-[132px]"
-          >
-            <option value="50">50 / page</option>
-            <option value="100">100 / page</option>
-            <option value="200">200 / page</option>
-          </select>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="flex-1 rounded-md px-4 sm:flex-none"
-            disabled={paginationControls.previousDisabled}
-            onClick={onPrevPage}
-          >
-            Prev
-          </Button>
-          <span className="text-center text-xs font-medium text-muted-foreground sm:text-left">
-            Page {tablePage} / {totalPages}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="flex-1 rounded-md px-4 sm:flex-none"
-            disabled={paginationControls.nextDisabled}
-            onClick={onNextPage}
-          >
-            Next
-          </Button>
-        </div>
-      </div>
+      <CollectionRecordsPagination
+        {...pagination} selectId="collection-records-page-size" sizes={[50, 100, 200]} loadingRecords={loadingRecords}
+      />
     </>
   );
 }
