@@ -1898,7 +1898,7 @@ const checkCollectionReceiptUiFlow = async (page, context, tracker) => {
       .getByRole("button", { name: "Lengkap", exact: true }).click();
     await targetRow.getByText(sourceImport.name, { exact: true }).waitFor({ timeout: 15_000 });
 
-    await targetRow.getByRole("button", { name: /View/ }).click();
+    await targetRow.getByRole("button", { name: /^(?:Lihat \d+ resit untuk|View \d+ receipts? for) / }).click();
     await page.getByText(saveReceiptName).first().waitFor({ timeout: 15_000 });
     await closeReceiptPreviewDialog(page);
 
@@ -1927,7 +1927,7 @@ const checkCollectionReceiptUiFlow = async (page, context, tracker) => {
     await editDialog.waitFor({ state: "hidden", timeout: 15_000 });
 
     targetRow = await filterCollectionRecordsBySearch(page, accountNumber);
-    await targetRow.getByRole("button", { name: /View/ }).click();
+    await targetRow.getByRole("button", { name: /^(?:Lihat \d+ resit untuk|View \d+ receipts? for) / }).click();
     await page.getByText(replaceReceiptName).first().waitFor({ timeout: 15_000 });
     await closeReceiptPreviewDialog(page);
 

@@ -14,6 +14,7 @@ import {
 } from "./search-collection-history-key";
 
 type SearchGlobalRow = {
+  isLatestCollectionSource?: boolean;
   id?: string | null;
   importId?: string | null;
   jsonDataJsonb?: unknown;
@@ -55,6 +56,7 @@ function buildRowsWithSource(params: {
     const rowId = String(row.id || "").trim();
     return {
       ...base,
+      _isLatestCollectionSource: row.isLatestCollectionSource === true,
       ...(params.includeSourceDetails
         ? { "Source File": row.importFilename || row.importName || "" }
         : {}),

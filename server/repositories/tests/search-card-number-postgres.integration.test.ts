@@ -21,7 +21,9 @@ test("General Search Card SQL on disposable PostgreSQL", { skip: !isolated }, as
     // Only the SQL surfaces read by these repository methods. This is not a
     // replacement for migration tests and creates no application schema/data.
     await pool.query(`
-      CREATE TABLE imports (id text PRIMARY KEY, name text, filename text, is_deleted boolean DEFAULT false);
+      CREATE TABLE imports (id text PRIMARY KEY, name text, filename text, is_deleted boolean DEFAULT false, created_at timestamptz DEFAULT now());
+      CREATE TABLE collection_source_configs (source_import_id text PRIMARY KEY, enabled boolean NOT NULL,
+        compatibility_status text NOT NULL, valid_from date NOT NULL, valid_to date NOT NULL);
       CREATE TABLE data_rows (id text PRIMARY KEY, import_id text NOT NULL, json_data jsonb NOT NULL);
       CREATE TABLE collection_source_rows (
         source_import_id text NOT NULL, source_data_row_id text NOT NULL,
@@ -90,6 +92,33 @@ test("General Search Card SQL on disposable PostgreSQL", { skip: !isolated }, as
         'alpha','Alpha','2026-08-31T08:00:00Z','2026-09-04T08:00:00Z','fixture-reviewer','cp',
         'ACTIVE',40,'2026-09-01','2026-09-01T10:00:00Z')`, [obligation, icHash, accountHash]);
     const repository = new SearchRepository();
+    await t.test("global and advanced results mark only the newest currently eligible Collection import", async () => {
+      const today = "(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date";
+      await pool.query(`INSERT INTO imports(id, created_at, is_deleted)
+        SELECT id, now() + ordinal * interval '1 minute', id = 'deleted' FROM
+        (VALUES ('old', 0), ('latest-a', 1), ('latest-b', 1), ('ordinary', 2),
+          ('disabled', 3), ('incompatible', 4), ('expired', 5), ('future', 6), ('deleted', 7)) AS f(id, ordinal)`);
+      await pool.query(`INSERT INTO collection_source_configs
+        SELECT id, id <> 'disabled', CASE WHEN id = 'incompatible' THEN 'incompatible' ELSE 'compatible' END,
+          ${today} + CASE WHEN id = 'future' THEN 1 ELSE -1 END,
+          ${today} + CASE WHEN id = 'expired' THEN -1 ELSE 0 END
+        FROM imports WHERE id IN ('old','latest-a','latest-b','disabled','incompatible','expired','future','deleted')`);
+      await pool.query(`INSERT INTO data_rows (id, import_id, json_data)
+        SELECT 'adam-' || id, id, jsonb_build_object('Name','Adam') FROM imports WHERE id NOT LIKE 'import-%'`);
+      const global = (offset = 0, limit = 20) => repository.searchGlobalDataRows({ search: "Adam", limit, offset });
+      const advanced = () => repository.advancedSearchDataRows([{ field: "Name", operator: "equals", value: "Adam" }], "AND", 20, 0);
+      for (const search of [global, advanced]) {
+        const { rows } = await search();
+        assert.equal(rows.length, 8);
+        assert.deepEqual(rows.filter(r => r.isLatestCollectionSource).map(r => r.importId), ["latest-b"]);
+      }
+      assert.ok((await global(0, 1)).rows.every(r => !r.isLatestCollectionSource));
+      await pool.query(`INSERT INTO collection_source_configs VALUES ('ordinary',true,'compatible',${today},${today})`);
+      await pool.query("UPDATE data_rows SET json_data='{\"Name\":\"Aina\"}' WHERE import_id='ordinary'");
+      for (const search of [global, advanced]) assert.ok((await search()).rows.every(r => !r.isLatestCollectionSource));
+      await pool.query("UPDATE collection_source_configs SET enabled=false");
+      assert.ok((await repository.searchGlobalDataRows({ search: "Aina", limit: 20, offset: 0 })).rows.every(r => !r.isLatestCollectionSource));
+    });
     const candidate: SearchCollectionStatusCandidate = {
       rowId: "row-a", sourceImportId: "import-a", icHash, icValue: ic,
       phoneHash: null, phoneValue: null, accountHashes: accountHash ? [accountHash] : [],

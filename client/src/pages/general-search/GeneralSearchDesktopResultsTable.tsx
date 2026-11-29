@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { Eye } from "lucide-react";
+import { useAuthLocale } from "@/components/auth/useAuthLocale";
 import { HorizontalScrollHint } from "@/components/HorizontalScrollHint";
 import { Button } from "@/components/ui/button";
 import { GeneralSearchCollectionStatus } from "@/pages/general-search/GeneralSearchCollectionStatus";
@@ -29,6 +30,8 @@ export function GeneralSearchDesktopResultsTable({
   renderCellValue,
   results,
 }: GeneralSearchDesktopResultsTableProps) {
+  const { t } = useAuthLocale();
+  const latestSourceLabel = t("common.search.latestCollectionSource");
   const viewportRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLTableSectionElement>(null);
   const [firstRow, setFirstRow] = useState<HTMLTableRowElement | null>(null);
@@ -128,8 +131,10 @@ export function GeneralSearchDesktopResultsTable({
           ) : null}
           {virtualRows.map((row, rowIndex) => {
             const actualRowIndex = enableVirtualRows ? virtualStartRow + rowIndex : rowIndex;
+            const latestSource = row._isLatestCollectionSource === true;
             const rowAriaLabel = buildGeneralSearchRowAriaLabel({
               headers,
+              importLabel: latestSource ? latestSourceLabel : undefined,
               resultNumber: actualRowIndex + 1,
               row,
             });
@@ -139,9 +144,13 @@ export function GeneralSearchDesktopResultsTable({
                 key={buildRowKey(row, actualRowIndex)}
                 ref={rowIndex === 0 ? setFirstRow : undefined}
                 aria-label={rowAriaLabel}
+                data-latest-collection-source={latestSource || undefined}
                 className="h-[52px] border-t border-border hover:bg-muted/50"
               >
-                <td className="px-3 py-2 text-muted-foreground">{actualRowIndex + 1}</td>
+                <td className="px-3 py-2 text-muted-foreground">
+                  {actualRowIndex + 1}
+                  {latestSource && headers.length === 0 && <span className="general-search-source-label">{latestSourceLabel}</span>}
+                </td>
                 <td className="px-3 py-2">
                   <Button
                     variant="ghost"
@@ -160,7 +169,7 @@ export function GeneralSearchDesktopResultsTable({
                     row={row}
                   />
                 </td>
-                {headers.map((header) => {
+                {headers.map((header, columnIndex) => {
                   const safeText = getCellDisplayText(row?.[header]);
                   return (
                     <td
@@ -170,7 +179,12 @@ export function GeneralSearchDesktopResultsTable({
                       }`}
                       title={safeText}
                     >
-                      {renderCellValue(safeText)}
+                      {latestSource && columnIndex === 0 ? (
+                        <div className="flex items-center gap-2">
+                          <span className="truncate">{renderCellValue(safeText)}</span>
+                          <span className="general-search-source-label">{latestSourceLabel}</span>
+                        </div>
+                      ) : renderCellValue(safeText)}
                     </td>
                   );
                 })}

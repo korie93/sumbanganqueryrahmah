@@ -12,6 +12,7 @@ import {
 } from "@/lib/api";
 import type { CollectionRecordFilters } from "@/pages/collection-records/types";
 import { getCollectionRecordCriteria } from "./collection-record-filters";
+import type { CollectionTableSort } from "./CollectionSortHeading";
 import {
   COLLECTION_DATA_CHANGED_EVENT,
   parseApiError,
@@ -243,10 +244,20 @@ export function useCollectionViewAllRecords({
     };
   }, [viewAllFiltersSnapshot, viewAllOpen]);
 
+  const sort: CollectionTableSort = {
+    sortBy: viewAllFiltersSnapshot?.sortBy,
+    sortDirection: viewAllFiltersSnapshot?.sortDirection,
+    onChange(sortBy, sortDirection) {
+      displayedPage.current = null;
+      setViewAllPage(1);
+      setViewAllFiltersSnapshot(current => current && { ...current, sortBy, sortDirection });
+    },
+  };
   return {
     handleOpenViewAll,
     viewAllLoading,
     viewAll: {
+      sort,
       open: viewAllOpen,
       loading: viewAllLoading,
       pageFailed,

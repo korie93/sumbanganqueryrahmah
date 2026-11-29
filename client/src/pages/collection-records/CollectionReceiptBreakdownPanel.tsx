@@ -46,7 +46,7 @@ function ReceiptAmounts({ data, record, onViewReceipt }: PanelProps & { data: Co
                   {receipt.related.records.map(peer => (
                     <li key={peer.recordId} className="min-w-0 wrap-anywhere">
                       <SharedReceiptComparison record={record} receiptId={receipt.id} peer={peer} onViewReceipt={onViewReceipt} />
-                      <p className="text-xs text-muted-foreground">{[peer.batch, formatIsoDateToDDMMYYYY(peer.paymentDate)].filter(Boolean).join(" · ")} · ID {peer.recordId}</p>
+                      <p className="text-xs text-muted-foreground">{[peer.batch, formatIsoDateToDDMMYYYY(peer.paymentDate, ""), `ID ${peer.recordId}`].filter(Boolean).join(" · ")}</p>
                     </li>
                   ))}
                 </ul>

@@ -55,6 +55,17 @@ export type {
 } from "./search-repository-types";
 
 const ADVANCED_SEARCH_COLUMN_CACHE_TTL_MS = 60_000;
+// Select once per search, independently of which names match or which page is open.
+const latestCollectionSourceId = sql`(
+  SELECT source.id
+  FROM public.collection_source_configs config
+  JOIN public.imports source ON source.id = config.source_import_id
+  WHERE config.enabled = true AND config.compatibility_status = 'compatible'
+    AND source.is_deleted = false
+    AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN config.valid_from AND config.valid_to
+  ORDER BY source.created_at DESC, source.id DESC
+  LIMIT 1
+)`;
 const VIEWER_ALLOWED_OPERATORS = new Set([...SEARCH_ALLOWED_OPERATORS, "between", "dateBefore", "dateAfter", "dateBetween"]);
 
 // Display-only enrichment of already authorized, selected/paged records. Reuse
@@ -1118,6 +1129,7 @@ export class SearchRepository {
         dr.id,
         dr.import_id,
         dr.json_data as json_data_jsonb,
+        i.id = ${latestCollectionSourceId} AS "isLatestCollectionSource",
         i.name as import_name,
         i.filename as import_filename
       FROM public.data_rows dr
@@ -1341,6 +1353,7 @@ export class SearchRepository {
         dr.id,
         dr.import_id as "importId",
         dr.json_data as "jsonDataJsonb",
+        i.id = ${latestCollectionSourceId} AS "isLatestCollectionSource",
         i.name as "importName",
         i.filename as "importFilename"
       FROM public.data_rows dr

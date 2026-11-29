@@ -43,6 +43,7 @@ function createSearchRouteHarness(options?: {
             importId: "import-1",
             importName: "March Import",
             importFilename: "march.csv",
+            isLatestCollectionSource: true,
             jsonDataJsonb: {
               name: "Alice",
               ic: "900101015555",
@@ -172,6 +173,7 @@ function createSearchRouteHarness(options?: {
             importName: "April Import",
             importFilename: "april.csv",
             jsonDataJsonb: {
+              _isLatestCollectionSource: true,
               name: "Bob",
               phone: "0123456789",
             },
@@ -317,6 +319,7 @@ test("GET /api/search/global applies the protected limit cap and returns a priva
       {
         name: "Alice",
         ic: "900101015555",
+        _isLatestCollectionSource: true,
         _collectionStatus: {
           state: "recorded",
           recordCount: 2,
@@ -649,6 +652,7 @@ test("POST /api/search/advanced applies runtime pagination and formats headers",
       {
         name: "Bob",
         phone: "0123456789",
+        _isLatestCollectionSource: false,
         _collectionStatus: {
           state: "not_recorded",
           recordCount: 0,

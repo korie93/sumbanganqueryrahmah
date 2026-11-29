@@ -17,6 +17,7 @@ import { useCollectionRecordsData } from "@/pages/collection-records/useCollecti
 import type { ReceiptPreviewRequest } from "@/pages/collection-records/ReceiptPreviewSession";
 import { useCollectionViewAllRecords } from "@/pages/collection-records/useCollectionViewAllRecords";
 import { canMutateCollectionRecords } from "@shared/user-roles";
+import type { CollectionTableSort } from "./CollectionSortHeading";
 
 type UseCollectionRecordsControllerParams = {
   role: string;
@@ -238,6 +239,15 @@ export function useCollectionRecordsController({
     ],
   );
 
+  const applied = getAppliedFilters();
+  const sort: CollectionTableSort = {
+    sortBy: applied.sortBy,
+    sortDirection: applied.sortDirection,
+    onChange(field, direction) {
+      setSortValue(`${field}_${direction}`);
+      void handleFilter();
+    },
+  };
   return {
     canEdit,
     recordsLoadFailed,
@@ -277,7 +287,7 @@ export function useCollectionRecordsController({
       onFilter: () => void handleFilter(),
       onReset: () => void handleResetFilter(),
     },
-    table,
+    table: { ...table, sort },
     toolbar,
     receiptPreview,
     editDialog: {

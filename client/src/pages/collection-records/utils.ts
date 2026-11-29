@@ -1,9 +1,8 @@
 import type { ReceiptPreviewKind } from "@/pages/collection-records/types";
 
-export function getCollectionCardNumberLabel(value: string | null | undefined): string {
-  if (typeof value !== "string") return "-";
-  const normalized = value.trim();
-  return normalized || "-";
+export function getCollectionCardNumberLabel(value: string | null | undefined, missing = "-"): string {
+  if (typeof value !== "string") return missing;
+  return value.trim() || missing;
 }
 
 export function fitCollectionRecordText(value: string, maxLength: number): string {

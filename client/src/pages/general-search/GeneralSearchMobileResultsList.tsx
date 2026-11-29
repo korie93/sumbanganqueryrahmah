@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Eye } from "lucide-react";
+import { useAuthLocale } from "@/components/auth/useAuthLocale";
 import { Button } from "@/components/ui/button";
 import { GeneralSearchCollectionStatus } from "@/pages/general-search/GeneralSearchCollectionStatus";
 import { buildGeneralSearchRowAriaLabel } from "@/pages/general-search/general-search-row-aria";
@@ -26,10 +27,13 @@ export function GeneralSearchMobileResultsList({
   renderCellValue,
   results,
 }: GeneralSearchMobileResultsListProps) {
+  const { t } = useAuthLocale();
+  const latestSourceLabel = t("common.search.latestCollectionSource");
   return (
     <div className="space-y-3">
       {results.map((row, rowIndex) => {
         const resultNumber = rangeStart + rowIndex;
+        const latestSource = row._isLatestCollectionSource === true;
         const populatedHeaders = getGeneralSearchPopulatedHeaders(headers, row);
         const headlineHeader = populatedHeaders[0];
         const subheadlineHeader = populatedHeaders[1];
@@ -41,8 +45,10 @@ export function GeneralSearchMobileResultsList({
         return (
           <article
             key={`mobile-result-${resultNumber}`}
+            data-latest-collection-source={latestSource || undefined}
             aria-label={buildGeneralSearchRowAriaLabel({
               headers,
+              importLabel: latestSource ? latestSourceLabel : undefined,
               resultNumber,
               row,
             })}
@@ -50,8 +56,9 @@ export function GeneralSearchMobileResultsList({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-xs font-medium text-muted-foreground">
                   Result {resultNumber}
+                  {latestSource && <span className="general-search-source-label">{latestSourceLabel}</span>}
                 </p>
                 <div className="break-words text-base font-semibold text-foreground">
                   {renderCellValue(headlineValue)}

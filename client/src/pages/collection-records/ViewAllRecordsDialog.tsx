@@ -15,6 +15,7 @@ import { STANDARD_PAGE_SIZE_OPTIONS } from "@/components/data/AppPaginationBar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { CollectionRecord } from "@/lib/api";
 import type { ViewCollectionReceipt } from "./types";
+import type { CollectionTableSort } from "./CollectionSortHeading";
 import { CollectionRecordsPagination } from "./CollectionRecordsPagination";
 import { formatAmountRM } from "@/pages/collection/utils";
 import type { CollectionAmountMyrNumber } from "@shared/collection-amount-types";
@@ -27,6 +28,7 @@ const ViewAllRecordsDesktopTable = lazy(() =>
 );
 
 export interface ViewAllRecordsDialogProps {
+  sort?: CollectionTableSort | undefined;
   open: boolean;
   loading: boolean;
   pageFailed?: boolean;
@@ -54,6 +56,7 @@ function ViewAllRecordsDesktopTableFallback() {
 }
 
 export function ViewAllRecordsDialog({
+  sort,
   open,
   loading,
   pageFailed,
@@ -178,6 +181,7 @@ export function ViewAllRecordsDialog({
               ) : (
                 <Suspense fallback={<ViewAllRecordsDesktopTableFallback />}>
                   <ViewAllRecordsDesktopTable
+                    sort={sort}
                     loading={loading}
                     viewAllRecords={viewAllRecords}
                     page={page}

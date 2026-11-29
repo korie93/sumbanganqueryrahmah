@@ -22,7 +22,7 @@ function searchRows(count: number) {
 }
 
 async function installFixture(page: Page, baseURL: string | undefined, options: {
-  theme?: Theme; role?: Role; count?: number; lowSpec?: boolean;
+  theme?: Theme; role?: Role; count?: number; lowSpec?: boolean; collectionSources?: boolean;
 } = {}) {
   expect(baseURL, "Use npm run test:visual:built with the local static frontend").toBeTruthy();
   const origin = new URL(baseURL!).origin;
@@ -30,7 +30,12 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
   expect(new URL(origin).protocol).toBe("http:");
   expect(new URL(origin).port).not.toBe("");
   const { theme = "light", role = "superuser", count = 50, lowSpec = false } = options;
-  const rows = searchRows(count);
+  const rows = searchRows(count).map((row, index) => options.collectionSources ? {
+    ...row,
+    "Customer Name": ["Adam Rahman", "Adam Daniel", "Adam Zaki"][index % 3],
+    _isLatestCollectionSource: index === 1,
+    _collectionStatus: { state: index === 0 ? "recorded" : "not_recorded", recordCount: index === 0 ? 1 : 0 },
+  } : row);
   const fixture = { unexpected: [] as string[], errors: [] as string[], searchQueries: [] as string[] };
   const respond = (route: Route, body: unknown, status = 200) => route.fulfill({
     status, json: body, headers: { "Cache-Control": "no-store" },
@@ -95,13 +100,13 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
       fixture.searchQueries.push(url.search);
       const pageNumber = Number(url.searchParams.get("page"));
       const pageSize = Number(url.searchParams.get("pageSize"));
-      expect(url.searchParams.get("q")).toBe("Synthetic");
+      expect(url.searchParams.get("q")).toBe(options.collectionSources ? "Adam" : "Synthetic");
       expect([20, 25, 40, 50, 80, 100]).toContain(pageSize);
       expect(pageNumber).toBeGreaterThan(0);
       const offset = (pageNumber - 1) * pageSize;
       const results = rows.slice(offset, offset + pageSize);
       return respond(route, {
-        columns: Object.keys(rows[0]!), rows: results, results, total: count,
+        columns: Object.keys(rows[0]!).filter(key => !key.startsWith("_")), rows: results, results, total: count,
         totalIsApproximate: false, page: pageNumber, pageSize, limit: pageSize, offset,
         pagination: { page: pageNumber, pageSize, limit: pageSize, mode: "offset", offset,
           total: count, totalPages: Math.max(1, Math.ceil(count / pageSize)),
@@ -118,15 +123,62 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
   return fixture;
 }
 
-async function openSearch(page: Page) {
+async function openSearch(page: Page, query = "Synthetic") {
   await page.goto("/general-search", { waitUntil: "domcontentloaded" });
-  await page.getByTestId("input-search").fill("Synthetic");
+  await page.getByTestId("input-search").fill(query);
   await page.getByTestId("button-search").click();
   await expect(page.getByTestId("general-search-results")).toBeVisible();
 }
 
 function resultViewport(page: Page) {
   return page.getByRole("region", { name: "General search result columns", exact: true });
+}
+
+for (const theme of ["light", "dark"] as const) for (const width of [375, 1366]) {
+  test(`Latest Collection import highlights Adam independently of payment at ${width}px in ${theme}`, async ({ page, baseURL }, info) => {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+    const fixture = await installFixture(page, baseURL, { theme, role: "user", count: 3, collectionSources: true });
+    if (theme === "dark") await page.addInitScript(() => localStorage.setItem("sqr.auth.locale", "en"));
+    await openSearch(page, "Adam");
+    const results = page.getByTestId("general-search-results");
+    const rows = results.locator(width === 375 ? "article" : "tbody tr[aria-label]");
+    const marked = results.locator("[data-latest-collection-source]");
+    const label = theme === "dark" ? "Latest Collection source" : "Sumber Collection terkini";
+    await expect(rows).toHaveCount(3);
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveAccessibleName(new RegExp(label));
+    await expect(marked).toContainText("Adam Daniel");
+    await expect(rows.first()).toContainText("Adam Rahman");
+    await expect(rows.first()).not.toContainText(label);
+    await expect(marked.locator("mark").first()).toHaveText("Adam");
+    const tag = marked.getByText(label, { exact: true });
+    await expect(tag).toBeVisible();
+    const colors = await tag.evaluate(node => {
+      const row = node.closest("[data-latest-collection-source]")!;
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      const rgb = (color: string) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      };
+      const luminance = (values: number[]) => values.reduce((sum, v, i) => {
+        const c = v / 255;
+        return sum + [0.2126, 0.7152, 0.0722][i]! * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      }, 0);
+      const bg = rgb(getComputedStyle(row).backgroundColor);
+      const a = luminance(rgb(getComputedStyle(node).color));
+      const b = luminance(bg);
+      return { green: bg[1]! > bg[0]! && bg[1]! > bg[2]!, contrast: (Math.max(a,b) + 0.05) / (Math.min(a,b) + 0.05) };
+    });
+    expect(colors.green).toBe(true);
+    expect(colors.contrast).toBeGreaterThanOrEqual(4.5);
+    await assertNoPageOverflow(page);
+    await attachScreenshot(info, "latest-collection-import", width === 375 ? marked : resultViewport(page));
+    await marked.getByRole("button", { name: "View", exact: true }).click();
+    await expect(page.getByRole("dialog")).toContainText("Adam Daniel");
+    await expect(page.getByRole("dialog")).not.toContainText("_isLatestCollectionSource");
+    assertFixtureClean(fixture);
+  });
 }
 
 async function bounds(locator: Locator) {

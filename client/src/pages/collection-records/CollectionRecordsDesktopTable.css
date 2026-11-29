@@ -18,6 +18,49 @@
   padding-inline: var(--spacing-3);
 }
 
+@container (min-width: 58rem) {
+  .collection-records-sort-trigger {
+    white-space: nowrap;
+  }
+}
+
+/* Currency and staff identifiers need one intrinsic-width track each. */
+.collection-records-table-value {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+
+.collection-records-identifiers {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  white-space: nowrap;
+}
+
+.collection-records-pinned-amount {
+  display: none;
+  contain: inline-size;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reserve the second line only where scrolling can cover the amount. */
+[data-amount-can-pin] .collection-records-pinned-amount {
+  display: block;
+  visibility: hidden;
+}
+
+[data-amount-pinned] .collection-records-pinned-amount {
+  visibility: visible;
+}
+
+[data-amount-pinned] td.collection-records-table-amount {
+  opacity: 0;
+}
+
 .collection-records-table--compact .collection-records-table-actions {
   width: 8.25rem;
   min-width: 8.25rem;
@@ -113,8 +156,13 @@
   }
 }
 
-/* Give scrolling fields the space normally reserved by the right action column. */
-@container (max-width: 36rem) {
+/* Below the compact table's minimum width, leave the receipt and its focus
+   ring clear. The action menu scrolls with the row; No. and Name stay pinned. */
+@container (max-width: 58rem) {
+  .collection-records-table--compact :is(th, td) {
+    padding-inline: var(--spacing-1_5);
+  }
+
   .collection-records-table-scroll--actions {
     scroll-padding-right: var(--spacing-2);
   }
