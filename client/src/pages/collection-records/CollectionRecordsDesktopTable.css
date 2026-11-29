@@ -159,6 +159,10 @@
 /* Below the compact table's minimum width, leave the receipt and its focus
    ring clear. The action menu scrolls with the row; No. and Name stay pinned. */
 @container (max-width: 58rem) {
+  .collection-records-table--compact :is(th, td) {
+    padding-inline: var(--spacing-1_5);
+  }
+
   .collection-records-table-scroll--actions {
     scroll-padding-right: var(--spacing-2);
   }

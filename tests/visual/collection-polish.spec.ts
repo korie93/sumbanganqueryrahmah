@@ -444,7 +444,19 @@ test("Collection desktop keeps the whole payment readable when scrolling past it
   await openRecords(page);
   for (const mode of ["compact", "full", "all"] as const) {
     if (mode === "full") await page.getByRole("button", { name: "Lengkap", exact: true }).click();
-    if (mode === "all") await page.getByRole("button", { name: "View All", exact: true }).click();
+    if (mode === "all") {
+      // Hold the dialog at its opening scale until the table has measured its columns.
+      const stylesheet = "/qa-view-all-opening-scale.css";
+      await page.route(stylesheet, route => route.fulfill({
+        contentType: "text/css",
+        body: '[role="dialog"][data-state="open"] { scale: 0.95; }',
+      }));
+      const openingScale = await page.addStyleTag({ url: stylesheet });
+      await page.getByRole("button", { name: "View All", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCSS("scale", "0.95");
+      await expect(page.getByRole("dialog").getByRole("table")).toHaveAttribute("data-amount-can-pin", "");
+      await openingScale.evaluate(style => style.remove());
+    }
     const table = mode === "all" ? page.getByRole("dialog").getByRole("table") : page.getByRole("table", { name: "Collection records" });
     const row = table.locator("tbody tr").first();
     const amount = row.getByRole("cell", { name: /999,999,999,999\.99/ });

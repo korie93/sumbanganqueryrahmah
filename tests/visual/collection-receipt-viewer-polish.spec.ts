@@ -454,7 +454,7 @@ for (const width of [320, 1366]) {
     await expect(page.getByTestId("collection-records-filter-count")).toHaveText("2");
     await page.getByRole("button", { name: "View All", exact: true }).click();
     const fullList = page.getByRole("dialog", { name: "Senarai Penuh Rekod Collection" });
-    await expect(fullList.getByRole("button", { name: "Synthetic Viewer Customer" })).toBeVisible();
+    await expect(fullList.getByRole("button", { name: "Synthetic Viewer Customer", exact: true })).toBeVisible();
     await expect(fullList.getByRole("button", { name: /^Synthetic example / })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await duplicate.click();

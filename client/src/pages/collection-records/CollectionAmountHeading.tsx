@@ -12,9 +12,9 @@ export function CollectionAmountHeading({ className, hasPinnedActions = false, s
     const amount = ref.current;
     const table = amount?.closest("table");
     const viewport = table?.parentElement;
-    const name = table?.querySelector("th.collection-records-table-identity");
+    const name = table?.querySelector<HTMLTableCellElement>("th.collection-records-table-identity");
     if (!amount || !table || !viewport || !name) return;
-    const actions = hasPinnedActions ? table.querySelector("th.collection-records-table-actions") : null;
+    const actions = hasPinnedActions ? table.querySelector<HTMLTableCellElement>("th.collection-records-table-actions") : null;
     let firstVisible = 0;
     let lastVisible = Infinity;
     const update = () => {
@@ -22,13 +22,13 @@ export function CollectionAmountHeading({ className, hasPinnedActions = false, s
       table.toggleAttribute("data-amount-pinned", left < firstVisible || left > lastVisible);
     };
     const measure = () => {
-      const bounds = amount.getBoundingClientRect();
-      const rightEdge = actions && getComputedStyle(actions).right !== "auto"
-        ? actions.getBoundingClientRect().left
-        : viewport.getBoundingClientRect().left + viewport.clientLeft + viewport.clientWidth;
-      // Cache the horizontal interval in which the entire amount column is readable.
-      firstVisible = viewport.scrollLeft + bounds.right - rightEdge - 1;
-      lastVisible = viewport.scrollLeft + bounds.left - name.getBoundingClientRect().right + 1;
+      // scrollLeft is in layout pixels even while the View All dialog scales in.
+      // Both headings share an offset parent; the sticky name already includes the scroll displacement.
+      const pinnedActionsWidth = actions && getComputedStyle(actions).right !== "auto" ? actions.offsetWidth : 0;
+      const visibleRight = viewport.clientWidth - pinnedActionsWidth;
+      const visibleLeft = name.offsetLeft + name.offsetWidth - viewport.scrollLeft;
+      firstVisible = amount.offsetLeft + amount.offsetWidth - visibleRight - 1;
+      lastVisible = amount.offsetLeft - visibleLeft + 1;
       const maxScroll = viewport.scrollWidth - viewport.clientWidth;
       table.toggleAttribute("data-amount-can-pin", firstVisible > 0 || maxScroll > lastVisible);
       update();
