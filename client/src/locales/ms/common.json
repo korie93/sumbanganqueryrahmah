@@ -1,5 +1,5 @@
 {
-  "search.latestCollectionSource": "Sumber Collection terkini",
+  "search.activeCollectionSource": "Sumber Collection aktif",
   "collection.records.loading": "Memuatkan rekod…",
   "collection.records.position": "Rekod {current} daripada {total}",
   "collection.pages.range": "{range} daripada {total} rekod",

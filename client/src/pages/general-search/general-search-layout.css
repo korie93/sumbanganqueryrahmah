@@ -10,11 +10,11 @@
   overflow-anchor: none;
 }
 
-.general-search-page [data-latest-collection-source] {
+.general-search-page [data-active-collection-source] {
   background-color: color-mix(in srgb, hsl(var(--success)) 9%, hsl(var(--card)));
 }
 
-.general-search-page tr[data-latest-collection-source]:hover {
+.general-search-page tr[data-active-collection-source]:hover {
   background-color: color-mix(in srgb, hsl(var(--success)) 15%, hsl(var(--card)));
 }
 

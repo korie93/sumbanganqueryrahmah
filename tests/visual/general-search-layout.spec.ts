@@ -33,8 +33,9 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
   const rows = searchRows(count).map((row, index) => options.collectionSources ? {
     ...row,
     "Customer Name": ["Adam Rahman", "Adam Daniel", "Adam Zaki"][index % 3],
-    _isLatestCollectionSource: index === 1,
-    _collectionStatus: { state: index === 0 ? "recorded" : "not_recorded", recordCount: index === 0 ? 1 : 0 },
+    "Source File": ["inactive.csv", "older-active.csv", "newer-active.csv"][index % 3],
+    _isActiveCollectionSource: index !== 0,
+    _collectionStatus: { state: index === 1 ? "not_recorded" : "recorded", recordCount: index === 1 ? 0 : 1 },
   } : row);
   const fixture = { unexpected: [] as string[], errors: [] as string[], searchQueries: [] as string[] };
   const respond = (route: Route, body: unknown, status = 200) => route.fulfill({
@@ -135,26 +136,30 @@ function resultViewport(page: Page) {
 }
 
 for (const theme of ["light", "dark"] as const) for (const width of [375, 1366]) {
-  test(`Latest Collection import highlights Adam independently of payment at ${width}px in ${theme}`, async ({ page, baseURL }, info) => {
+  test(`All active Collection imports highlight Adam independently of payment at ${width}px in ${theme}`, async ({ page, baseURL }, info) => {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
     const fixture = await installFixture(page, baseURL, { theme, role: "user", count: 3, collectionSources: true });
     if (theme === "dark") await page.addInitScript(() => localStorage.setItem("sqr.auth.locale", "en"));
     await openSearch(page, "Adam");
     const results = page.getByTestId("general-search-results");
     const rows = results.locator(width === 375 ? "article" : "tbody tr[aria-label]");
-    const marked = results.locator("[data-latest-collection-source]");
-    const label = theme === "dark" ? "Latest Collection source" : "Sumber Collection terkini";
+    const marked = results.locator("[data-active-collection-source]");
+    const label = theme === "dark" ? "Active Collection source" : "Sumber Collection aktif";
     await expect(rows).toHaveCount(3);
-    await expect(marked).toHaveCount(1);
-    await expect(marked).toHaveAccessibleName(new RegExp(label));
-    await expect(marked).toContainText("Adam Daniel");
-    await expect(rows.first()).toContainText("Adam Rahman");
-    await expect(rows.first()).not.toContainText(label);
-    await expect(marked.locator("mark").first()).toHaveText("Adam");
-    const tag = marked.getByText(label, { exact: true });
-    await expect(tag).toBeVisible();
+    await expect(marked).toHaveCount(2);
+    for (const name of ["Adam Daniel", "Adam Zaki"]) {
+      const active = marked.filter({ hasText: name });
+      await expect(active).toHaveAccessibleName(new RegExp(label));
+      await expect(active.getByText(label, { exact: true })).toBeVisible();
+      await expect(active.locator("mark").first()).toHaveText("Adam");
+    }
+    const inactive = rows.filter({ hasText: "Adam Rahman" });
+    await expect(inactive).toBeVisible();
+    await expect(inactive).not.toContainText(label);
+    const olderActive = marked.filter({ hasText: "Adam Daniel" });
+    const tag = olderActive.getByText(label, { exact: true });
     const colors = await tag.evaluate(node => {
-      const row = node.closest("[data-latest-collection-source]")!;
+      const row = node.closest("[data-active-collection-source]")!;
       const ctx = document.createElement("canvas").getContext("2d")!;
       const rgb = (color: string) => {
         ctx.fillStyle = color;
@@ -173,10 +178,10 @@ for (const theme of ["light", "dark"] as const) for (const width of [375, 1366])
     expect(colors.green).toBe(true);
     expect(colors.contrast).toBeGreaterThanOrEqual(4.5);
     await assertNoPageOverflow(page);
-    await attachScreenshot(info, "latest-collection-import", width === 375 ? marked : resultViewport(page));
-    await marked.getByRole("button", { name: "View", exact: true }).click();
+    await attachScreenshot(info, "active-collection-imports", width === 375 ? olderActive : resultViewport(page));
+    await olderActive.getByRole("button", { name: "View", exact: true }).click();
     await expect(page.getByRole("dialog")).toContainText("Adam Daniel");
-    await expect(page.getByRole("dialog")).not.toContainText("_isLatestCollectionSource");
+    await expect(page.getByRole("dialog")).not.toContainText("_isActiveCollectionSource");
     assertFixtureClean(fixture);
   });
 }

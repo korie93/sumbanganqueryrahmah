@@ -31,7 +31,7 @@ export function GeneralSearchDesktopResultsTable({
   results,
 }: GeneralSearchDesktopResultsTableProps) {
   const { t } = useAuthLocale();
-  const latestSourceLabel = t("common.search.latestCollectionSource");
+  const activeSourceLabel = t("common.search.activeCollectionSource");
   const viewportRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLTableSectionElement>(null);
   const [firstRow, setFirstRow] = useState<HTMLTableRowElement | null>(null);
@@ -131,10 +131,10 @@ export function GeneralSearchDesktopResultsTable({
           ) : null}
           {virtualRows.map((row, rowIndex) => {
             const actualRowIndex = enableVirtualRows ? virtualStartRow + rowIndex : rowIndex;
-            const latestSource = row._isLatestCollectionSource === true;
+            const activeSource = row._isActiveCollectionSource === true;
             const rowAriaLabel = buildGeneralSearchRowAriaLabel({
               headers,
-              importLabel: latestSource ? latestSourceLabel : undefined,
+              importLabel: activeSource ? activeSourceLabel : undefined,
               resultNumber: actualRowIndex + 1,
               row,
             });
@@ -144,12 +144,12 @@ export function GeneralSearchDesktopResultsTable({
                 key={buildRowKey(row, actualRowIndex)}
                 ref={rowIndex === 0 ? setFirstRow : undefined}
                 aria-label={rowAriaLabel}
-                data-latest-collection-source={latestSource || undefined}
+                data-active-collection-source={activeSource || undefined}
                 className="h-[52px] border-t border-border hover:bg-muted/50"
               >
                 <td className="px-3 py-2 text-muted-foreground">
                   {actualRowIndex + 1}
-                  {latestSource && headers.length === 0 && <span className="general-search-source-label">{latestSourceLabel}</span>}
+                  {activeSource && headers.length === 0 && <span className="general-search-source-label">{activeSourceLabel}</span>}
                 </td>
                 <td className="px-3 py-2">
                   <Button
@@ -179,10 +179,10 @@ export function GeneralSearchDesktopResultsTable({
                       }`}
                       title={safeText}
                     >
-                      {latestSource && columnIndex === 0 ? (
+                      {activeSource && columnIndex === 0 ? (
                         <div className="flex items-center gap-2">
                           <span className="truncate">{renderCellValue(safeText)}</span>
-                          <span className="general-search-source-label">{latestSourceLabel}</span>
+                          <span className="general-search-source-label">{activeSourceLabel}</span>
                         </div>
                       ) : renderCellValue(safeText)}
                     </td>
