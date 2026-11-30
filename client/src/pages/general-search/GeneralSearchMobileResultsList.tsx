@@ -28,12 +28,12 @@ export function GeneralSearchMobileResultsList({
   results,
 }: GeneralSearchMobileResultsListProps) {
   const { t } = useAuthLocale();
-  const latestSourceLabel = t("common.search.latestCollectionSource");
+  const activeSourceLabel = t("common.search.activeCollectionSource");
   return (
     <div className="space-y-3">
       {results.map((row, rowIndex) => {
         const resultNumber = rangeStart + rowIndex;
-        const latestSource = row._isLatestCollectionSource === true;
+        const activeSource = row._isActiveCollectionSource === true;
         const populatedHeaders = getGeneralSearchPopulatedHeaders(headers, row);
         const headlineHeader = populatedHeaders[0];
         const subheadlineHeader = populatedHeaders[1];
@@ -45,10 +45,10 @@ export function GeneralSearchMobileResultsList({
         return (
           <article
             key={`mobile-result-${resultNumber}`}
-            data-latest-collection-source={latestSource || undefined}
+            data-active-collection-source={activeSource || undefined}
             aria-label={buildGeneralSearchRowAriaLabel({
               headers,
-              importLabel: latestSource ? latestSourceLabel : undefined,
+              importLabel: activeSource ? activeSourceLabel : undefined,
               resultNumber,
               row,
             })}
@@ -58,7 +58,7 @@ export function GeneralSearchMobileResultsList({
               <div className="min-w-0 space-y-1">
                 <p className="flex flex-wrap items-baseline gap-x-2 text-xs font-medium text-muted-foreground">
                   Result {resultNumber}
-                  {latestSource && <span className="general-search-source-label">{latestSourceLabel}</span>}
+                  {activeSource && <span className="general-search-source-label">{activeSourceLabel}</span>}
                 </p>
                 <div className="break-words text-base font-semibold text-foreground">
                   {renderCellValue(headlineValue)}

@@ -14,6 +14,7 @@ import { buildViewerNumericCursorCondition, buildViewerNumericOrder } from "./vi
 import { buildViewerDateFilterCondition } from "./viewer-date-filter";
 import { buildProtectedCollectionPiiSelect } from "./collection-pii-select-utils";
 import { hydrateCollectionRecordSourceAccounts } from "./collection-record-source-account-utils";
+import { collectionSourceBusinessDate } from "./collection-source-repository-utils";
 import {
   mapAdvancedSearchDataRow,
   mapSearchDataRow,
@@ -55,16 +56,11 @@ export type {
 } from "./search-repository-types";
 
 const ADVANCED_SEARCH_COLUMN_CACHE_TTL_MS = 60_000;
-// Select once per search, independently of which names match or which page is open.
-const latestCollectionSourceId = sql`(
-  SELECT source.id
+const activeCollectionSourceIds = sql`(
+  SELECT config.source_import_id
   FROM public.collection_source_configs config
-  JOIN public.imports source ON source.id = config.source_import_id
   WHERE config.enabled = true AND config.compatibility_status = 'compatible'
-    AND source.is_deleted = false
-    AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN config.valid_from AND config.valid_to
-  ORDER BY source.created_at DESC, source.id DESC
-  LIMIT 1
+    AND ${collectionSourceBusinessDate} BETWEEN config.valid_from AND config.valid_to
 )`;
 const VIEWER_ALLOWED_OPERATORS = new Set([...SEARCH_ALLOWED_OPERATORS, "between", "dateBefore", "dateAfter", "dateBetween"]);
 
@@ -1129,7 +1125,7 @@ export class SearchRepository {
         dr.id,
         dr.import_id,
         dr.json_data as json_data_jsonb,
-        i.id = ${latestCollectionSourceId} AS "isLatestCollectionSource",
+        i.id IN ${activeCollectionSourceIds} AS "isActiveCollectionSource",
         i.name as import_name,
         i.filename as import_filename
       FROM public.data_rows dr
@@ -1353,7 +1349,7 @@ export class SearchRepository {
         dr.id,
         dr.import_id as "importId",
         dr.json_data as "jsonDataJsonb",
-        i.id = ${latestCollectionSourceId} AS "isLatestCollectionSource",
+        i.id IN ${activeCollectionSourceIds} AS "isActiveCollectionSource",
         i.name as "importName",
         i.filename as "importFilename"
       FROM public.data_rows dr

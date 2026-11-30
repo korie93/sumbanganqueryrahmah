@@ -11,19 +11,21 @@ test("General Search Card SQL on disposable PostgreSQL", { skip: !isolated }, as
   assert.equal(process.env.PG_USER, "sqr_fixture");
   assert.equal(process.env.DATABASE_URL, undefined);
   delete process.env.SQR_SEARCH_CARD_ISOLATED_CLUSTER;
+  process.env.PG_MAX_CONNECTIONS = "1"; // Keep the session-timezone check on one disposable connection.
   const runtime = await import("../../db-postgres");
   runtime.stopPgPoolBackgroundTasks();
   const pool = runtime.pool;
   try {
     const { SearchRepository } = await import("../search.repository");
-    const { hashCollectionSourceIdentifier } = await import("../collection-source-repository-utils");
+    const { getCollectionSourceConfig, hashCollectionSourceIdentifier } = await import("../collection-source-repository-utils");
     const { hashCollectionPiiSearchValue } = await import("../../lib/collection-pii-encryption");
     // Only the SQL surfaces read by these repository methods. This is not a
     // replacement for migration tests and creates no application schema/data.
     await pool.query(`
       CREATE TABLE imports (id text PRIMARY KEY, name text, filename text, is_deleted boolean DEFAULT false, created_at timestamptz DEFAULT now());
       CREATE TABLE collection_source_configs (source_import_id text PRIMARY KEY, enabled boolean NOT NULL,
-        compatibility_status text NOT NULL, valid_from date NOT NULL, valid_to date NOT NULL);
+        compatibility_status text NOT NULL, valid_from date NOT NULL, valid_to date NOT NULL,
+        cycle_key text, compatibility_issues text[], indexed_row_count integer, configured_by text, created_at timestamptz, updated_at timestamptz);
       CREATE TABLE data_rows (id text PRIMARY KEY, import_id text NOT NULL, json_data jsonb NOT NULL);
       CREATE TABLE collection_source_rows (
         source_import_id text NOT NULL, source_data_row_id text NOT NULL,
@@ -92,7 +94,7 @@ test("General Search Card SQL on disposable PostgreSQL", { skip: !isolated }, as
         'alpha','Alpha','2026-08-31T08:00:00Z','2026-09-04T08:00:00Z','fixture-reviewer','cp',
         'ACTIVE',40,'2026-09-01','2026-09-01T10:00:00Z')`, [obligation, icHash, accountHash]);
     const repository = new SearchRepository();
-    await t.test("global and advanced results mark only the newest currently eligible Collection import", async () => {
+    await t.test("global and advanced results mark every currently eligible Collection import", async () => {
       const today = "(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date";
       await pool.query(`INSERT INTO imports(id, created_at, is_deleted)
         SELECT id, now() + ordinal * interval '1 minute', id = 'deleted' FROM
@@ -105,19 +107,53 @@ test("General Search Card SQL on disposable PostgreSQL", { skip: !isolated }, as
         FROM imports WHERE id IN ('old','latest-a','latest-b','disabled','incompatible','expired','future','deleted')`);
       await pool.query(`INSERT INTO data_rows (id, import_id, json_data)
         SELECT 'adam-' || id, id, jsonb_build_object('Name','Adam') FROM imports WHERE id NOT LIKE 'import-%'`);
-      const global = (offset = 0, limit = 20) => repository.searchGlobalDataRows({ search: "Adam", limit, offset });
-      const advanced = () => repository.advancedSearchDataRows([{ field: "Name", operator: "equals", value: "Adam" }], "AND", 20, 0);
+      const global = (name = "Adam", offset = 0, limit = 20) => repository.searchGlobalDataRows({ search: name, limit, offset });
+      const advanced = (name = "Adam", offset = 0, limit = 20) =>
+        repository.advancedSearchDataRows([{ field: "Name", operator: "equals", value: name }], "AND", limit, offset);
+      const activeIds = (rows: Array<{ importId: string; isActiveCollectionSource?: boolean }>) =>
+        rows.filter(row => row.isActiveCollectionSource).map(row => row.importId);
+      const initialSources = ["latest-a", "latest-b", "old"];
       for (const search of [global, advanced]) {
         const { rows } = await search();
         assert.equal(rows.length, 8);
-        assert.deepEqual(rows.filter(r => r.isLatestCollectionSource).map(r => r.importId), ["latest-b"]);
+        assert.deepEqual(activeIds(rows), initialSources);
+        const firstPage = await search("Adam", 0, 5);
+        const nextPage = await search("Adam", 5, 5);
+        assert.deepEqual(activeIds(firstPage.rows), ["latest-a"]);
+        assert.deepEqual(activeIds(nextPage.rows), ["latest-b", "old"]);
       }
-      assert.ok((await global(0, 1)).rows.every(r => !r.isLatestCollectionSource));
       await pool.query(`INSERT INTO collection_source_configs VALUES ('ordinary',true,'compatible',${today},${today})`);
       await pool.query("UPDATE data_rows SET json_data='{\"Name\":\"Aina\"}' WHERE import_id='ordinary'");
-      for (const search of [global, advanced]) assert.ok((await search()).rows.every(r => !r.isLatestCollectionSource));
+      for (const search of [global, advanced]) {
+        assert.deepEqual(activeIds((await search()).rows), initialSources);
+        assert.deepEqual(activeIds((await search("Aina")).rows), ["ordinary"]);
+      }
+      await pool.query("UPDATE collection_source_configs SET enabled=false WHERE source_import_id='latest-a'");
+      for (const search of [global, advanced]) {
+        assert.deepEqual(activeIds((await search()).rows), ["latest-b", "old"]);
+      }
       await pool.query("UPDATE collection_source_configs SET enabled=false");
-      assert.ok((await repository.searchGlobalDataRows({ search: "Aina", limit: 20, offset: 0 })).rows.every(r => !r.isLatestCollectionSource));
+      for (const search of [global, advanced]) {
+        assert.deepEqual(activeIds((await search("Aina")).rows), []);
+      }
+    });
+    await t.test("Saved and General Search agree on sources valid only today in Malaysia", async (t) => {
+      const today = "(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kuala_Lumpur')::date";
+      // The two extremes are 26 hours apart, so at least one has a different local date.
+      await pool.query(`SELECT set_config('TimeZone', CASE WHEN
+        (CURRENT_TIMESTAMP AT TIME ZONE 'Pacific/Kiritimati')::date <> ${today}
+        THEN 'Pacific/Kiritimati' ELSE 'Etc/GMT+12' END, false)`);
+      t.after(async () => { await pool.query("RESET TIME ZONE"); });
+      assert.equal((await pool.query(`SELECT CURRENT_DATE <> ${today} AS different`)).rows[0].different, true);
+      await pool.query(`INSERT INTO imports(id) VALUES ('one-day-source');
+        INSERT INTO collection_source_configs (source_import_id, enabled, compatibility_status, valid_from, valid_to)
+          VALUES ('one-day-source', true, 'compatible', ${today}, ${today});
+        INSERT INTO data_rows (id, import_id, json_data)
+          VALUES ('zone-row', 'one-day-source', '{"Name":"ZoneBoundary"}')`);
+      assert.equal((await getCollectionSourceConfig("one-day-source"))?.status, "active");
+      const { rows } = await repository.searchGlobalDataRows({ search: "ZoneBoundary", limit: 20, offset: 0 });
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]?.isActiveCollectionSource, true);
     });
     const candidate: SearchCollectionStatusCandidate = {
       rowId: "row-a", sourceImportId: "import-a", icHash, icValue: ic,

@@ -20,6 +20,7 @@ import type {
 
 const SOURCE_INDEX_PAGE_SIZE = 500;
 const MAX_SOURCE_MATCHES = 25;
+export const collectionSourceBusinessDate = sql`(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kuala_Lumpur')::date`;
 
 export function normalizeCollectionSourceIdentifier(value: unknown): string {
   return String(value ?? "").trim().replace(/\s+/g, "").toUpperCase();
@@ -108,8 +109,8 @@ const SOURCE_CONFIG_SELECT = sql`
   CASE
     WHEN config.compatibility_status <> 'compatible' THEN 'incompatible'
     WHEN config.enabled = false THEN 'disabled'
-    WHEN CURRENT_DATE < config.valid_from THEN 'upcoming'
-    WHEN CURRENT_DATE > config.valid_to THEN 'expired'
+    WHEN ${collectionSourceBusinessDate} < config.valid_from THEN 'upcoming'
+    WHEN ${collectionSourceBusinessDate} > config.valid_to THEN 'expired'
     ELSE 'active'
   END AS derived_status
 `;

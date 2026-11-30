@@ -1,5 +1,5 @@
 {
-  "search.latestCollectionSource": "Latest Collection source",
+  "search.activeCollectionSource": "Active Collection source",
   "collection.records.loading": "Loading records…",
   "collection.records.position": "Record {current} of {total}",
   "collection.pages.range": "Showing {range} of {total} records",
