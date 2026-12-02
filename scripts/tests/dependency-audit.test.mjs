@@ -173,6 +173,8 @@ for (const [label, overrides] of [
   ["missing effects", { effects: undefined }],
   ["non-string effect", { effects: [null] }],
   ["missing range", { range: undefined }],
+  ["empty aggregate range for a direct advisory", { range: "" }],
+  ["whitespace-only metavulnerability range", { range: " ", via: ["child"] }],
   ["missing via", { via: undefined }],
   ["empty via", { via: [] }],
   ["invalid via entry", { via: [{}] }],
@@ -209,9 +211,34 @@ test("dependency audit accepts metavulnerability references and structured fixes
   ]);
 });
 
+test("npm's empty metavulnerability range still reports the affected package and its source", () => {
+  // Reduced from the npm 11.19.1 report for the December 2 release verification.
+  const report = auditReport({
+    "@eslint/config-array": {
+      severity: "high", via: ["minimatch"], effects: ["eslint"], range: "", fixAvailable: true,
+    },
+    minimatch: {
+      severity: "high", range: "7.4.0 - 11.0.7", effects: ["@eslint/config-array"],
+      via: [{
+        name: "minimatch", dependency: "minimatch", severity: "high", range: ">=11.0.0 <=11.0.6",
+        title: "minimatch: Quadratic compile time for long wildcard patterns (regression in 11.0.0 `mergeRows`)",
+        url: "https://github.com/advisories/GHSA-cf2h-pxjq-68xw",
+      }],
+    },
+  });
+  assert.deepEqual(analyzeDependencyAuditExecution(auditExecution(report, { status: 1 })), {
+    allowed: [],
+    failures: [
+      "@eslint/config-array [high] (node_modules/@eslint/config-array)",
+      "minimatch [high] (node_modules/minimatch)",
+    ],
+  });
+});
+
 test("dependency audit rejects missing vulnerability references", () => {
   for (const report of [
     auditReport({ parent: { severity: "low", via: ["missing-child"] } }),
+    auditReport({ parent: { severity: "low", via: ["missing-child"], range: "" } }),
     auditReport({ parent: { severity: "low", via: ["constructor"] } }),
   ]) {
     for (const status of [0, 1]) {

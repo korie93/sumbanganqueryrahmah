@@ -80,13 +80,17 @@ function hasValidCounts(value, keys) {
 function isValidVulnerability(name, vulnerability) {
   if (!isRecord(vulnerability) || !isAuditText(name) || name.length > 214
     || vulnerability.name !== name || !severityRank.has(vulnerability.severity)
-    || typeof vulnerability.isDirect !== "boolean" || !isAuditText(vulnerability.range)
+    || typeof vulnerability.isDirect !== "boolean"
     || !isStringList(vulnerability.nodes) || vulnerability.nodes.length === 0
     || !isStringList(vulnerability.effects)
     || !Array.isArray(vulnerability.via) || vulnerability.via.length === 0) {
     return false;
   }
 
+  // npm can simplify a metavulnerability's aggregate range to "". Its named
+  // references must still lead to an advisory with a nonempty range.
+  const validRange = isAuditText(vulnerability.range)
+    || (vulnerability.range === "" && isStringList(vulnerability.via));
   const validVia = vulnerability.via.every((via) => typeof via === "string"
     ? isAuditText(via)
     : isRecord(via) && isAuditText(via.name) && isAuditText(via.dependency)
@@ -97,7 +101,7 @@ function isValidVulnerability(name, vulnerability) {
   const validFix = typeof fix === "boolean"
     || (isRecord(fix) && isAuditText(fix.name) && isAuditText(fix.version)
       && typeof fix.isSemVerMajor === "boolean");
-  return validVia && validFix;
+  return validRange && validVia && validFix;
 }
 
 function validateDependencyAuditReport(report) {

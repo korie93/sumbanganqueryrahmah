@@ -58,17 +58,13 @@ for (const [moduleFormat, api] of minimatchApis) {
   });
 
   test(`${moduleFormat} minimatch bounds optimization-generated glob rows with braceExpandMax`, () => {
-    // GHSA-g3hv-75wg-m249: **/.. preprocessing must share the brace expansion
-    // limit. Two split sites produce only four rows even without the small cap.
-    // https://github.com/isaacs/minimatch/blob/v11.0.1/test/preprocess-limits.ts
+    // Two split sites generate four rows. Minimatch 11.0.10 documents a
+    // RangeError when level-2 optimization would exceed braceExpandMax.
     const pattern = "**/../a/b/**/../c/d";
     const options = { platform: "linux", optimizationLevel: 2 };
-    const bounded = new api.Minimatch(pattern, { ...options, braceExpandMax: 2 });
+    assert.throws(() => new api.Minimatch(pattern, { ...options, braceExpandMax: 2 }), RangeError);
 
-    assert.equal(bounded.globParts.length, 2);
-    assert.equal(bounded.set.length, 2);
-
-    const ordinary = new api.Minimatch(pattern, options);
+    const ordinary = new api.Minimatch(pattern, { ...options, braceExpandMax: 4 });
     assert.equal(ordinary.globParts.length, 4);
     assert.equal(ordinary.set.length, 4);
     assert.equal(ordinary.match("../a/b/../c/d"), true);
