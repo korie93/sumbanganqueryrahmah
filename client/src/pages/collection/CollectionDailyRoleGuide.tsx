@@ -74,8 +74,8 @@ export function CollectionDailyRoleGuide({
             <CalendarCheck2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             <span className="truncate">{selectedUsersLabel}</span>
           </span>
-          <span className="font-medium md:ml-auto md:text-xs md:font-normal md:text-muted-foreground">Role guidance</span>
-          <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted-foreground group-open:rotate-180 md:ml-0" aria-hidden="true" />
+          <span className="collection-daily-role-label font-medium">Role guidance</span>
+          <ChevronDown className="collection-daily-role-chevron ml-auto h-4 w-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
         </summary>
         <div className="space-y-2 pt-2">
           <span className={cn(badgeVariants({ variant: "secondary" }), "md:hidden")}>{content.label}</span>

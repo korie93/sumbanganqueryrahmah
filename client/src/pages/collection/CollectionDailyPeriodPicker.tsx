@@ -44,7 +44,7 @@ export function CollectionDailyPeriodPicker({ period, minYear, maxYear, onPeriod
           className="w-64 max-w-[calc(100vw-1.5rem)] p-3"
         >
           <form
-            className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3"
+            className="collection-daily-period-form"
             onSubmit={(event) => {
               event.preventDefault();
               if (disabled) return;

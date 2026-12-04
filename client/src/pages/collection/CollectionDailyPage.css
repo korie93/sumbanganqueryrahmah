@@ -77,6 +77,12 @@
   color: hsl(var(--foreground));
 }
 
+.collection-daily-period-form {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--spacing-3);
+}
+
 .collection-daily-period-select:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
@@ -628,6 +634,36 @@
 }
 
 @media (min-width: 768px) {
+  .collection-daily-role-label {
+    margin-inline-start: auto;
+    font-size: var(--font-size-xs);
+    line-height: 1rem;
+    font-weight: var(--font-weight-normal, 400);
+    color: hsl(var(--muted-foreground));
+  }
+
+  .collection-daily-role-chevron {
+    margin-inline-start: 0;
+  }
+
+  .collection-daily-target-editor {
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    align-items: end;
+  }
+
+  .collection-daily-target-actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .collection-daily-target-placeholder {
+    width: var(--spacing-28);
+  }
+
+  .collection-daily-calendar-placeholder {
+    width: var(--spacing-40);
+  }
+
   .collection-daily-period-controls {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
@@ -795,6 +831,10 @@
 .collection-daily-status-fieldset label:focus-within {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
+}
+
+.dark .collection-daily-role-label {
+  color: var(--dm-text-muted);
 }
 
 .dark .collection-daily-page {
