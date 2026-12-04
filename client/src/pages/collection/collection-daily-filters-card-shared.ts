@@ -112,6 +112,6 @@ export type CollectionDailyTargetControlsSectionProps = Pick<
 >;
 
 export const targetEditorGrid =
-  "grid min-w-0 gap-x-3 gap-y-2 pt-1 md:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] md:items-end";
+  "collection-daily-target-editor grid min-w-0 gap-x-3 gap-y-2 pt-1";
 export const targetEditorActions =
-  "grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 md:flex md:flex-wrap";
+  "collection-daily-target-actions grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2";

@@ -35,8 +35,8 @@ export function CollectionDailyTargetControlsSection({
         <div className="h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none md:h-9" />
       </div>
       <div className={targetEditorActions} aria-hidden="true">
-        <div className="h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none md:h-9 md:w-28" />
-        <div className="h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none md:h-9 md:w-40" />
+        <div className="collection-daily-target-placeholder h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none md:h-9" />
+        <div className="collection-daily-calendar-placeholder h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none md:h-9" />
       </div>
       <div aria-hidden="true" className="h-4 w-full max-w-96 animate-pulse rounded bg-muted motion-reduce:animate-none md:col-span-2" />
     </div>

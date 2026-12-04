@@ -189,7 +189,7 @@
     "cmdk": "^1.1.1",
     "compression": "1.8.2",
     "date-fns": "^3.6.0",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "dotenv": "16.6.1",
     "drizzle-orm": "0.45.2",
     "drizzle-zod": "0.8.3",
