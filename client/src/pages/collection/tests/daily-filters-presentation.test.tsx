@@ -6,12 +6,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CollectionDailyPeriodFields } from "../CollectionDailyPeriodFields";
 import { CollectionDailyTargetControls } from "../CollectionDailyTargetControls";
 
-test("daily period fields retain labels, bounds and values in the compact mobile grid", () => {
-  const markup = renderToStaticMarkup(createElement(CollectionDailyPeriodFields, {
-    yearInput: "2026", monthInput: "8", minYear: 2020, maxYear: 2030, isMobile: true,
+test("daily desktop period inputs retain labels and bounds while mobile presents a single period picker", () => {
+  const fields = {
+    period: { year: 2026, month: 8 }, onPeriodChange() {}, onPreviousMonth() {}, onNextMonth() {}, onCurrentMonth() {},
+    yearInput: "2026", monthInput: "8", minYear: 2020, maxYear: 2030,
     containerClassName: "grid grid-cols-2 gap-3", onYearInputChange: () => undefined,
     onMonthInputChange: () => undefined, onYearCommit: () => 2026, onMonthCommit: () => 8,
-  }));
+  };
+  const markup = renderToStaticMarkup(createElement(CollectionDailyPeriodFields, { ...fields, isMobile: false }));
   assert.match(markup, /grid-cols-2/);
   assert.match(markup, /for="collection-daily-year-input"/);
   assert.match(markup, /for="collection-daily-month-input"/);
@@ -20,6 +22,12 @@ test("daily period fields retain labels, bounds and values in the compact mobile
   assert.match(markup, /value="2026"/);
   assert.match(markup, /value="8"/);
   assert.match(markup, /h-11 rounded-md/);
+  const mobile = renderToStaticMarkup(createElement(CollectionDailyPeriodFields, { ...fields, isMobile: true }));
+  assert.doesNotMatch(mobile, /<input/);
+  assert.deepEqual([...mobile.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map(match => match[1]), [
+    "Bulan sebelumnya", "Pilih bulan dan tahun: Ogos 2026", "Bulan seterusnya", "Bulan ini",
+  ]);
+  assert.match(mobile, /aria-haspopup="dialog"/);
 });
 
 test("compact daily target actions keep target and dirty-calendar security gates", () => {
@@ -46,7 +54,7 @@ test("compact daily target actions keep target and dirty-calendar security gates
 test("daily mobile filters remove repeated chrome without hiding scope or changing commit handlers", () => {
   const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const mobile = read("CollectionDailyMobileFiltersLayout.tsx");
-  assert.match(mobile, /grid grid-cols-2 gap-3/);
+  assert.match(mobile, /<CollectionDailyPeriodFields \{\.\.\.props\} isMobile/);
   assert.match(mobile, /<CollectionDailyStaffScopeField \{\.\.\.props\} isMobile/);
   assert.match(mobile, /props.canManage \? \([\s\S]*<CollectionDailyTargetControlsSection/);
   assert.doesNotMatch(mobile, /<Badge|shadow-sm|rounded-2xl/);

@@ -7,6 +7,7 @@ import {
 import {
   MAX_COLLECTION_DAILY_YEAR,
   MIN_COLLECTION_DAILY_YEAR,
+  type CollectionDailyPeriod,
   useCollectionDailyPeriod,
   getCollectionDailyTodayDate,
 } from "@/pages/collection/useCollectionDailyPeriod";
@@ -45,6 +46,7 @@ export function useCollectionDailyPageModel({ role }: UseCollectionDailyPageMode
     setMonthInput,
     commitYearInput,
     commitMonthInput,
+    selectPeriod,
     goToPreviousMonth,
     goToNextMonth,
     goToCurrentMonth,
@@ -80,6 +82,9 @@ export function useCollectionDailyPageModel({ role }: UseCollectionDailyPageMode
     : data.savingCalendar || data.savingTarget ? "Tunggu sehingga simpanan selesai sebelum menukar bulan." : undefined;
   const handleYearCommit = useCallback(() => periodNavigationDisabled ? year : commitYearInput(), [commitYearInput, periodNavigationDisabled, year]);
   const handleMonthCommit = useCallback(() => periodNavigationDisabled ? month : commitMonthInput(), [commitMonthInput, month, periodNavigationDisabled]);
+  const handlePeriodChange = (period: CollectionDailyPeriod) => {
+    if (!periodNavigationDisabled) selectPeriod(period);
+  };
   const handlePreviousMonth = useCallback(() => { if (!periodNavigationDisabled) goToPreviousMonth(); }, [goToPreviousMonth, periodNavigationDisabled]);
   const handleNextMonth = useCallback(() => { if (!periodNavigationDisabled) goToNextMonth(); }, [goToNextMonth, periodNavigationDisabled]);
   const handleCurrentMonth = useCallback(() => { if (!periodNavigationDisabled) goToCurrentMonth(new Date()); }, [goToCurrentMonth, periodNavigationDisabled]);
@@ -161,6 +166,8 @@ export function useCollectionDailyPageModel({ role }: UseCollectionDailyPageMode
     filtersCardProps: {
       canManage: canViewAllStaff,
       currentUsername,
+      period: { year, month },
+      onPeriodChange: handlePeriodChange,
       yearInput,
       monthInput,
       minYear: MIN_COLLECTION_DAILY_YEAR,

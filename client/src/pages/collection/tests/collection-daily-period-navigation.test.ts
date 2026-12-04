@@ -35,6 +35,7 @@ test("Daily month navigation never crosses the supported 2000–2100 year range"
 function renderPeriod(overrides: Partial<Parameters<typeof CollectionDailyPeriodFields>[0]> = {}) {
   return renderToStaticMarkup(createElement(CollectionDailyPeriodFields, {
     yearInput: "2026", monthInput: "10", minYear: 2000, maxYear: 2100,
+    period: { year: 2026, month: 10 }, onPeriodChange() {},
     onYearInputChange() {}, onMonthInputChange() {},
     onYearCommit: () => 2026, onMonthCommit: () => 10,
     onPreviousMonth() {}, onNextMonth() {}, onCurrentMonth() {},
@@ -51,9 +52,8 @@ test("Daily month shortcuts have distinct accessible names and expose current mo
   assert.equal((markup.match(/<button/g) ?? []).length, 3);
 });
 
-test("Daily dirty/loading lock disables numeric fields and all month shortcuts with a shared explanation", () => {
+test("Daily dirty/loading lock disables the desktop fields and the mobile month picker with a shared explanation", () => {
   const markup = renderPeriod({
-    isMobile: true,
     periodNavigationDisabled: true,
     periodNavigationDisabledReason: "Simpan perubahan kalendar sebelum menukar bulan.",
   });
@@ -61,6 +61,12 @@ test("Daily dirty/loading lock disables numeric fields and all month shortcuts w
   assert.equal((markup.match(/aria-describedby="collection-daily-period-help"/g) ?? []).length, 5);
   assert.match(markup, /id="collection-daily-period-help"[^>]*role="status"/);
   assert.match(markup, /Simpan perubahan kalendar sebelum menukar bulan/);
+  const mobile = renderPeriod({
+    isMobile: true, periodNavigationDisabled: true, periodNavigationDisabledReason: "Simpan perubahan kalendar sebelum menukar bulan.",
+  });
+  assert.equal((mobile.match(/ disabled=""/g) ?? []).length, 3);
+  assert.match(mobile, /aria-label="Pilih bulan dan tahun: Oktober 2026"[^>]*aria-disabled="true"/);
+  assert.equal((mobile.match(/aria-describedby="collection-daily-period-help"/g) ?? []).length, 4);
 });
 
 test("Daily year boundary availability disables only the unavailable shortcut", () => {

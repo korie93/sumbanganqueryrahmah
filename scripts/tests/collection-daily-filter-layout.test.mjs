@@ -24,6 +24,7 @@ const bundle = buildSync({
         onToggleSelectedUser: noop, onSelectAllUsers: noop, onClearSelectedUsers: noop,
       };
       const period = {
+        period: { year: 2026, month: 10 }, onPeriodChange: noop, onPreviousMonth: noop, onNextMonth: noop, onCurrentMonth: noop,
         yearInput: "2026", monthInput: "10", minYear: 2020, maxYear: 2030,
         onYearInputChange: noop, onMonthInputChange: noop, onYearCommit: noop, onMonthCommit: noop,
       };
@@ -46,7 +47,7 @@ const markup = JSON.parse(execFileSync(process.execPath, ["--input-type=commonjs
 }));
 
 test("daily period and readonly scope retain 44px sizing above and below the shared sm breakpoint", () => {
-  for (const html of [...markup.periods, ...markup.readonly]) {
+  for (const html of [markup.periods[0], ...markup.readonly]) {
     const inputs = html.match(/<input\b[^>]*>/g);
     assert.ok(inputs?.length);
     for (const input of inputs) {
@@ -57,6 +58,12 @@ test("daily period and readonly scope retain 44px sizing above and below the sha
     assert.match(html, /<label[^>]*class="[^"]*\bblock\b/);
   }
   for (const html of markup.readonly) assert.match(html, /readonly=""/);
+  assert.match(markup.periods[1], /aria-label="Pilih bulan dan tahun: Oktober 2026"/);
+  assert.equal((markup.periods[1].match(/<button\b/g) ?? []).length, 4);
+  assert.doesNotMatch(markup.periods[1], /<input\b/);
+  const css = postcss.parse(readFileSync("client/src/pages/collection/CollectionDailyPage.css", "utf8"));
+  const navigationButtonRule = css.nodes.find(rule => rule.selector === ".collection-daily-period-navigation > button");
+  assert.ok(navigationButtonRule?.nodes.some(decl => decl.prop === "min-height" && decl.value === "2.75rem"));
 });
 
 test("nickname loading placeholder and open/closed triggers reserve the same height", () => {

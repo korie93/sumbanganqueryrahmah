@@ -7,7 +7,7 @@ export function CollectionDailyMobileFiltersLayout(props: CollectionDailyFilters
   return (
     <div className="space-y-3">
       <section aria-label="Reporting Period">
-        <CollectionDailyPeriodFields {...props} isMobile containerClassName="grid grid-cols-2 gap-3" />
+        <CollectionDailyPeriodFields {...props} isMobile />
       </section>
 
       <section aria-label="Staff Scope">
@@ -15,7 +15,7 @@ export function CollectionDailyMobileFiltersLayout(props: CollectionDailyFilters
       </section>
 
       {props.canManage ? (
-        <CollectionDailyTargetControlsSection {...props} isMobile />
+        <CollectionDailyTargetControlsSection {...props} />
       ) : null}
     </div>
   );

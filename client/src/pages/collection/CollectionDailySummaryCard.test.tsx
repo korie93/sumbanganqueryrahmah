@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { CollectionDailyOverviewResponse } from "@/lib/api";
 import { CollectionDailySummaryCard } from "@/pages/collection/CollectionDailySummaryCard";
 import { CollectionDailyCalendarCard } from "@/pages/collection/CollectionDailyCalendarCard";
+import { formatAmountRM } from "@/pages/collection/utils";
 
 const overview: CollectionDailyOverviewResponse = {
   ok: true,
@@ -70,8 +71,43 @@ test("CollectionDailySummaryCard separates primary and supporting indicators", (
   assert.doesNotMatch(markup, /<details[^>]* open/);
   assert.doesNotMatch(markup, /rounded-2xl|shadow-sm/);
   assert.match(markup, /value="42"/);
+  assert.match(markup, /42\.0% of monthly target collected/);
   for (const value of ["100,000.00", "42,000.00", "58,000.00", "4,833.33", "3,454.55"]) {
     assert.ok(markup.includes(value), value);
+  }
+});
+
+test("a zero monthly target shows a neutral status alongside collections and working days", () => {
+  for (const collectedAmount of [0, 523.45]) {
+    const markup = renderToStaticMarkup(createElement(CollectionDailySummaryCard, {
+      overview: {
+        ...overview,
+        summary: {
+          ...overview.summary,
+          monthlyTarget: 0, collectedAmount, collectedToDate: collectedAmount,
+          remainingTarget: 0, balancedAmount: 0, progressVarianceAmount: collectedAmount,
+        },
+      },
+    }));
+    assert.match(markup, /Tiada sasaran bulanan/);
+    assert.doesNotMatch(markup, /<progress\b|Monthly target completed|% of monthly target collected/);
+    assert.ok(markup.includes(`Collected To Date</p><p class="ops-metric-value text-success">${formatAmountRM(collectedAmount)}</p>`));
+    assert.match(markup, /Remaining Target<\/p><p class="ops-metric-value text-foreground">/);
+    assert.match(markup, /Elapsed 10\/22 working days/);
+  }
+});
+
+test("meeting or exceeding a positive monthly target completes the progress bar", () => {
+  for (const collectedAmount of [100000, 112000]) {
+    const markup = renderToStaticMarkup(createElement(CollectionDailySummaryCard, {
+      overview: {
+        ...overview,
+        summary: { ...overview.summary, collectedToDate: collectedAmount, collectedAmount, remainingTarget: 0 },
+      },
+    }));
+    assert.match(markup, /Monthly target completed/);
+    assert.match(markup, /<progress\b[^>]*value="100"/);
+    assert.doesNotMatch(markup, /Tiada sasaran bulanan/);
   }
 });
 

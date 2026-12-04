@@ -45,7 +45,7 @@ function getRoleGuideContent(role: string, canManage: boolean, canEditCalendar: 
 
   return {
     icon: UsersRound,
-    label: role ? `${role} workspace` : "User workspace",
+    label: role && role !== "user" ? `${role} workspace` : "User workspace",
     title: "Lihat prestasi harian sendiri",
     description:
       "Semak target, kutipan, baki dan hari Working/Holiday yang sudah ditetapkan untuk akaun anda.",
@@ -67,17 +67,18 @@ export function CollectionDailyRoleGuide({
       <details className="group border-b border-border pb-2">
         <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 rounded-md py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
           <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          <span className={badgeVariants({ variant: "secondary" })}>
+          <span className={cn(badgeVariants({ variant: "secondary" }), "hidden md:inline-flex")}>
             {content.label}
           </span>
-          <span className={cn(badgeVariants({ variant: "outline" }), "max-w-full")}>
+          <span className={cn(badgeVariants({ variant: "outline" }), "hidden max-w-full md:inline-flex")}>
             <CalendarCheck2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             <span className="truncate">{selectedUsersLabel}</span>
           </span>
-          <span className="ml-auto text-xs text-muted-foreground">Role guidance</span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+          <span className="font-medium md:ml-auto md:text-xs md:font-normal md:text-muted-foreground">Role guidance</span>
+          <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted-foreground group-open:rotate-180 md:ml-0" aria-hidden="true" />
         </summary>
         <div className="space-y-2 pt-2">
+          <span className={cn(badgeVariants({ variant: "secondary" }), "md:hidden")}>{content.label}</span>
           <h2 className="text-sm font-medium text-foreground">{content.title}</h2>
           <p className="max-w-3xl text-xs leading-5 text-muted-foreground">
             {content.description}

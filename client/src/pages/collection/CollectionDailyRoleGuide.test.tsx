@@ -25,6 +25,23 @@ test("CollectionDailyRoleGuide explains superuser calendar controls including OF
   assert.doesNotMatch(markup, /collection-daily-role-guide-icon/);
 });
 
+test("the role disclosure explains a manager's read-only scope without repeating the selected nicknames", () => {
+  const markup = renderToStaticMarkup(createElement(CollectionDailyRoleGuide, {
+    role: "manager",
+    selectedUsersLabel: "3 staff nicknames selected",
+    canManage: true,
+    canEditCalendar: false,
+  }));
+  const [summary, guidance] = markup.split("</summary>");
+
+  assert.match(summary, /Role guidance/);
+  assert.match(summary, /3 staff nicknames selected/);
+  assert.match(guidance, /Manager read-only/);
+  assert.match(guidance, /All staff view/);
+  assert.match(guidance, /No mutations/);
+  assert.doesNotMatch(guidance, /3 staff nicknames selected/);
+});
+
 test("CollectionDailyRoleGuide distinguishes admin and user workspaces", () => {
   const adminMarkup = renderToStaticMarkup(
     createElement(CollectionDailyRoleGuide, {
