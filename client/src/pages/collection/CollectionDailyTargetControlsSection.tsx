@@ -1,5 +1,9 @@
 import { Suspense, lazy } from "react";
-import type { CollectionDailyTargetControlsSectionProps } from "@/pages/collection/collection-daily-filters-card-shared";
+import {
+  targetEditorActions,
+  targetEditorGrid,
+  type CollectionDailyTargetControlsSectionProps,
+} from "@/pages/collection/collection-daily-filters-card-shared";
 
 const CollectionDailyTargetControls = lazy(() =>
   import("@/pages/collection/CollectionDailyTargetControls").then((module) => ({
@@ -19,38 +23,22 @@ export function CollectionDailyTargetControlsSection({
   calendarDays,
   dirtyCalendarDaysCount,
   loadingOverview,
-  isMobile,
 }: CollectionDailyTargetControlsSectionProps) {
   const fallback = (
     <div
       role="status"
       aria-label="Loading target controls"
-      className={`gap-3 border-t border-border pt-4 ${
-        isMobile
-          ? "space-y-3"
-          : "grid md:grid-cols-[220px_auto] md:items-end"
-      }`}
+      className={targetEditorGrid}
     >
-      <div className="space-y-1">
+      <div className="grid min-w-0 gap-1.5">
         <div className="h-4 w-32 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-        <div
-          className={`animate-pulse rounded-md bg-muted motion-reduce:animate-none ${
-            isMobile ? "h-11" : "h-9"
-          }`}
-        />
+        <div className="h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none md:h-9" />
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div
-          className={`w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none ${
-            isMobile ? "h-11" : "h-9"
-          }`}
-        />
-        <div
-          className={`w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none ${
-            isMobile ? "h-11" : "h-9"
-          }`}
-        />
+      <div className={targetEditorActions} aria-hidden="true">
+        <div className="h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none md:h-9 md:w-28" />
+        <div className="h-11 animate-pulse rounded-md bg-muted motion-reduce:animate-none md:h-9 md:w-40" />
       </div>
+      <div aria-hidden="true" className="h-4 w-full max-w-96 animate-pulse rounded bg-muted motion-reduce:animate-none md:col-span-2" />
     </div>
   );
 

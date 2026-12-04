@@ -17,31 +17,39 @@ function clampPercent(value: number) {
 }
 
 export function CollectionDailySummaryCard({ overview }: CollectionDailySummaryCardProps) {
+  const collectedToDate = overview.summary.collectedToDate ?? overview.summary.collectedAmount;
   const remainingTarget = overview.summary.remainingTarget ?? overview.summary.balancedAmount;
   const requiredPerRemainingWorkingDay =
     overview.summary.requiredPerRemainingWorkingDay
     || (overview.summary.remainingWorkingDays > 0
       ? remainingTarget / overview.summary.remainingWorkingDays
       : 0);
-  const monthlyTargetProgress = clampPercent(
-    overview.summary.monthlyTarget > 0
-      ? ((overview.summary.collectedToDate ?? overview.summary.collectedAmount) / overview.summary.monthlyTarget) * 100
-      : 0,
-  );
-  const progressStatus =
-    remainingTarget <= 0
+  const monthlyTargetProgress = overview.summary.monthlyTarget > 0
+    ? clampPercent((collectedToDate / overview.summary.monthlyTarget) * 100)
+    : null;
+  const progressStatus = monthlyTargetProgress === null
+    ? "Tiada sasaran bulanan"
+    : remainingTarget <= 0
       ? "Monthly target completed"
       : `${monthlyTargetProgress.toFixed(1)}% of monthly target collected`;
   const primaryMetrics = [
     { label: "Monthly Target", value: formatAmountRM(overview.summary.monthlyTarget) },
-    { label: "Collected To Date", value: formatAmountRM(overview.summary.collectedToDate ?? overview.summary.collectedAmount), tone: "success" as const },
-    { label: "Remaining Target", value: formatAmountRM(remainingTarget), tone: remainingTarget > 0 ? "warning" as const : "success" as const },
+    { label: "Collected To Date", value: formatAmountRM(collectedToDate), tone: "success" as const },
+    {
+      label: "Remaining Target",
+      value: formatAmountRM(remainingTarget),
+      tone: monthlyTargetProgress === null ? undefined : remainingTarget > 0 ? "warning" as const : "success" as const,
+    },
     { label: "Required Per Remaining Day", value: formatAmountRM(requiredPerRemainingWorkingDay) },
   ];
   const supportingMetrics = [
     { label: "Base Daily Target", value: formatAmountRM(overview.summary.dailyTarget) },
     { label: "Expected Progress", value: formatAmountRM(overview.summary.expectedProgressAmount) },
-    { label: "Progress Variance", value: formatAmountRM(overview.summary.progressVarianceAmount), tone: overview.summary.progressVarianceAmount >= 0 ? "success" as const : "danger" as const },
+    {
+      label: "Progress Variance",
+      value: formatAmountRM(overview.summary.progressVarianceAmount),
+      tone: monthlyTargetProgress === null ? undefined : overview.summary.progressVarianceAmount >= 0 ? "success" as const : "danger" as const,
+    },
     { label: "Working Days", value: overview.summary.workingDays },
     { label: "Elapsed Working Days", value: overview.summary.elapsedWorkingDays },
     { label: "Remaining Working Days", value: overview.summary.remainingWorkingDays },
@@ -74,13 +82,15 @@ export function CollectionDailySummaryCard({ overview }: CollectionDailySummaryC
 
       <section className="collection-daily-progress-panel" aria-label="Monthly target progress">
         <p className="collection-daily-progress-status text-xs text-muted-foreground">{progressStatus}</p>
-        <progress
-          className="collection-daily-progress"
-          max={100}
-          value={monthlyTargetProgress}
-          aria-label="Monthly target progress"
-        />
-        <div className="collection-daily-progress-facts">
+        {monthlyTargetProgress !== null && (
+          <progress
+            className="collection-daily-progress"
+            max={100}
+            value={monthlyTargetProgress}
+            aria-label="Monthly target progress"
+          />
+        )}
+        <div className="collection-daily-progress-facts md:col-end-[-1]">
           <span>Elapsed {overview.summary.elapsedWorkingDays}/{overview.summary.workingDays} working days</span>
         </div>
       </section>

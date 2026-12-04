@@ -39,7 +39,12 @@ test("CollectionDailyUserFilterControl renders a searchable solid picker", () =>
   assert.match(markup, /aria-labelledby="collection-daily-user-label collection-daily-user-trigger-value"/);
   assert.match(markup, /id="collection-daily-user-trigger-value"/);
   assert.match(markup, /ALPHA \+1/);
-  assert.match(markup, /bg-background text-left shadow-sm h-11 rounded-xl px-4/);
+  const trigger = markup.match(/<button\b[^>]*>/)?.[0] ?? "";
+  const classes = new Set(trigger.match(/class="([^"]*)"/)?.[1].split(/\s+/));
+  for (const token of ["bg-background", "text-left", "md:h-11", "min-h-11", "sm:min-h-11"]) {
+    assert.ok(classes.has(token), token);
+  }
+  assert.ok(!classes.has("h-11"), "The mobile nickname field grows when its value wraps");
 });
 
 test("CollectionDailyUserFilterControl spreads labelledby only when available", () => {
@@ -79,10 +84,16 @@ test("CollectionDailyTargetControls keeps target actions compact and explicit", 
   assert.match(markup, /Save Target/);
   assert.match(markup, /Save Changed Days/);
   assert.match(markup, /1 changed day ready to save/);
-  assert.match(markup, /border-t border-border pt-4 grid/);
-  assert.doesNotMatch(markup, /rounded-2xl|shadow-sm/);
   assert.match(markup, /for="collection-daily-monthly-target"/);
   assert.match(markup, /aria-live="polite" aria-atomic="true"/);
-  assert.match(markup, /md:grid-cols-\[minmax\(0,220px\)_minmax\(0,1fr\)\]/);
-  assert.match(markup, /max-w-full whitespace-normal text-center/);
+  const controls = markup.match(/<(?:input|button)\b[^>]*>/g) ?? [];
+  assert.equal(controls.length, 3);
+  for (const control of controls) {
+    const classes = new Set(control.match(/class="([^"]*)"/)?.[1].split(/\s+/));
+    assert.ok(classes.has("min-h-11") && classes.has("sm:min-h-11"), "44px controls on narrow screens");
+    assert.ok(classes.has("md:min-h-9"), "input and actions share a desktop control height");
+  }
+  assert.match(controls[1], /disabled=""/);
+  assert.match(controls[1], /aria-describedby="collection-daily-calendar-save-help"/);
+  assert.doesNotMatch(controls[2], /disabled=/);
 });

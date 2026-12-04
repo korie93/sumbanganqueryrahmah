@@ -36,11 +36,33 @@ function createRequestGate() {
 }
 
 async function expectDailyPeriod(page: Page, year: number, month: number) {
-  await expect(page.locator("#collection-daily-year-input")).toHaveValue(String(year));
-  await expect(page.locator("#collection-daily-month-input")).toHaveValue(String(month));
+  if (page.viewportSize()!.width < 768) {
+    const label = new Intl.DateTimeFormat("ms-MY", { month: "long", year: "numeric", timeZone: "UTC" })
+      .format(new Date(Date.UTC(year, month - 1, 1)));
+    await expect(page.getByTestId("collection-daily-period-picker")).toHaveAccessibleName(`Pilih bulan dan tahun: ${label}`);
+  } else {
+    await expect(page.locator("#collection-daily-year-input")).toHaveValue(String(year));
+    await expect(page.locator("#collection-daily-month-input")).toHaveValue(String(month));
+  }
   await expect(page.getByTestId("collection-daily-day-1")).toHaveAttribute(
     "data-collection-daily-date", `${year}-${String(month).padStart(2, "0")}-01`,
   );
+}
+
+async function chooseDailyPeriod(page: Page, year: number, month: number) {
+  if (page.viewportSize()!.width < 768) {
+    await page.getByTestId("collection-daily-period-picker").click();
+    const picker = page.getByRole("dialog", { name: "Pilih bulan dan tahun", exact: true });
+    await picker.getByLabel("Tahun", { exact: true }).selectOption(String(year));
+    await picker.getByLabel("Bulan", { exact: true }).selectOption(String(month));
+    await picker.getByRole("button", { name: "Gunakan", exact: true }).click();
+    return;
+  }
+  for (const [id, value] of [["year", year], ["month", month]] as const) {
+    const input = page.locator(`#collection-daily-${id}-input`);
+    await input.fill(String(value));
+    await input.press("Enter");
+  }
 }
 
 function dayDateNavigation(page: Page) {
@@ -65,6 +87,7 @@ async function closeMobileFilters(page: Page) {
 
 async function installFixture(page: Page, baseURL: string | undefined, options: {
   role?: "admin" | "user" | "superuser"; theme?: "light" | "dark"; additionalNickname?: string;
+  noMonthlyTarget?: boolean;
   onDailyDetails?: (route: Route, request: DailyDetailsRequest, response: ReturnType<typeof buildDailyDetailsFixture>) => Promise<unknown>;
 } = {}) {
   const fixture = await installSessionFixture(page, baseURL, { ...options, additionalNickname: options.additionalNickname ?? alternateNickname });
@@ -97,10 +120,14 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
           baseDailyTarget: 1000, dailyTarget: 1000, expectedProgressAmount: 10000,
           progressVarianceAmount: 5000, completedDays: 10, incompleteDays: 0,
           noCollectionDays: 0, neutralDays: 21,
+          ...(options.noMonthlyTarget ? {
+            monthlyTarget: 0, remainingTarget: 0, balancedAmount: 0, requiredPerRemainingWorkingDay: 0,
+            baseDailyTarget: 0, dailyTarget: 0, expectedProgressAmount: 0, progressVarianceAmount: 15000,
+          } : {}),
         },
         days: Array.from({ length: daysInMonth }, (_, index) => ({
           day: index + 1, date: `${year}-${String(month).padStart(2, "0")}-${String(index + 1).padStart(2, "0")}`,
-          amount: index < 10 ? 1500 : 0, target: 1000, calendarStatus: "WORKING",
+          amount: index < 10 ? 1500 : 0, target: options.noMonthlyTarget ? 0 : 1000, calendarStatus: "WORKING",
           leaveType: null, note: null, isWorkingDay: true, isHoliday: false,
           holidayName: null, customerCount: index === 0 ? 12 : index < 10 ? 1 : 0, status: index < 10 ? "green" : "neutral",
         })),
@@ -132,9 +159,66 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
   return { ...fixture, summaryRequests, overviewRequests, dayDetailsRequests };
 }
 
-for (const width of [768, 1024, 1280, 1440]) {
+test("Report controls Daily mobile period picker previews and applies a year and month together", async ({ page, baseURL }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const fixture = await installFixture(page, baseURL, { role: "superuser", theme: "dark", noMonthlyTarget: true });
+  await page.goto("/collection/daily");
+  await expectDailyPeriod(page, 2026, 10);
+  const summary = page.locator(".collection-daily-summary-card");
+  await expect(summary.getByText("Tiada sasaran bulanan", { exact: true })).toBeVisible();
+  await expect(summary.getByRole("progressbar")).toHaveCount(0);
+  await expect(summary.locator(".ops-metric").filter({ hasText: "Collected To Date" })).toContainText(/RM\s*15,000\.00/);
+  const guide = page.getByRole("region", { name: "Collection Daily role guidance" });
+  const disclosure = guide.locator("summary");
+  await expect(disclosure).toHaveAccessibleName("Role guidance");
+  await expect(guide.getByText(nickname, { exact: true })).toBeHidden();
+  await expect(page.locator("#collection-daily-current-username")).toContainText(nickname);
+  await disclosure.focus();
+  await page.keyboard.press("Space");
+  await expect(guide.getByText("Superuser workspace", { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.keyboard.press("Space");
+
+  const trigger = page.getByTestId("collection-daily-period-picker");
+  const nav = page.getByRole("navigation", { name: "Navigasi bulan Collection Daily" });
+  const boxes = await nav.getByRole("button").evaluateAll((buttons) => buttons.map((button) => {
+    const { top, left, right, height, width } = button.getBoundingClientRect();
+    return { top, left, right, height, width, viewport: document.documentElement.clientWidth };
+  }));
+  expect(boxes).toHaveLength(4);
+  for (const box of boxes) {
+    expect(Math.abs(box.top - boxes[0].top)).toBeLessThanOrEqual(1);
+    expect(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(box.viewport);
+  }
+  const picker = page.getByRole("dialog", { name: "Pilih bulan dan tahun", exact: true });
+  const before = fixture.overviewRequests.length;
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await picker.getByLabel("Tahun", { exact: true }).selectOption("2030");
+  await picker.getByLabel("Bulan", { exact: true }).selectOption("9");
+  await testInfo.attach("daily-period-picker-320-dark", { body: await page.screenshot(), contentType: "image/png" });
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expectDailyPeriod(page, 2026, 10);
+  expect(fixture.overviewRequests).toHaveLength(before);
+  await trigger.click();
+  await expect(picker.getByLabel("Tahun", { exact: true })).toHaveValue("2026");
+  await expect(picker.getByLabel("Bulan", { exact: true })).toHaveValue("10");
+  await picker.getByLabel("Tahun", { exact: true }).selectOption("2030");
+  await picker.getByLabel("Bulan", { exact: true }).selectOption("9");
+  await picker.getByRole("button", { name: "Gunakan", exact: true }).click();
+  await expectDailyPeriod(page, 2030, 9);
+  await expect(trigger).toBeFocused();
+  expect(fixture.overviewRequests.slice(before)).toEqual([{ year: 2030, month: 9 }]);
+  await testInfo.attach("daily-period-and-target-320-dark", { body: await page.screenshot(), contentType: "image/png" });
+  await checkFixture(page, fixture);
+});
+
+for (const width of [375, 768, 1024, 1280, 1440]) {
   for (const theme of ["light", "dark"] as const) {
-    test(`Report controls Daily summary fits shared desktop tiers at ${width}px ${theme}`, async ({ page, baseURL }, testInfo) => {
+    test(`Report controls Daily summary fits the available width at ${width}px ${theme}`, async ({ page, baseURL }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       const fixture = await installFixture(page, baseURL, { role: "superuser", theme });
       await page.goto("/collection/daily");
@@ -144,20 +228,53 @@ for (const width of [768, 1024, 1280, 1440]) {
       await expect(values).toHaveCount(4);
       const layout = await primaryMetrics.evaluate((element) => ({
         columns: getComputedStyle(element).gridTemplateColumns.split(/\s+/).length,
-        amounts: [...element.querySelectorAll<HTMLElement>(".ops-metric-value")].map((value) => ({
-          text: value.innerText, clientWidth: value.clientWidth, scrollWidth: value.scrollWidth,
-        })),
+        amounts: [...element.querySelectorAll<HTMLElement>(".ops-metric-value")].map((value) => {
+          const rect = value.getBoundingClientRect();
+          const label = value.parentElement!.querySelector(".ops-metric-label")!.getBoundingClientRect();
+          return {
+            text: value.innerText, clientWidth: value.clientWidth, scrollWidth: value.scrollWidth,
+            top: rect.top, right: rect.right, bottom: rect.bottom, labelBottom: label.bottom,
+          };
+        }),
       }));
-      expect(layout.columns).toBe(width < 1024 ? 2 : 4);
-      for (const amount of layout.amounts) {
+      const columns = width < 768 ? 1 : width < 1024 ? 2 : 4;
+      expect(layout.columns).toBe(columns);
+      for (const [index, amount] of layout.amounts.entries()) {
         expect(amount.text).toMatch(/^RM\s+[\d,.]+$/);
         expect(amount.scrollWidth, `Complete ${amount.text} fits at ${width}px`).toBeLessThanOrEqual(amount.clientWidth + 1);
+        if (columns === 1) {
+          expect(amount.top).toBeLessThan(amount.labelBottom);
+          expect(Math.abs(amount.right - layout.amounts[0].right)).toBeLessThanOrEqual(1);
+        } else {
+          const firstInRow = layout.amounts[index - (index % columns)];
+          expect(Math.abs(amount.bottom - firstInRow.bottom)).toBeLessThanOrEqual(1);
+        }
       }
       await testInfo.attach(`daily-summary-${theme}-${width}`, { body: await summary.screenshot(), contentType: "image/png" });
       await checkFixture(page, fixture);
     });
   }
 }
+
+test("Report controls Daily keeps a long staff nickname legible on a narrow phone", async ({ page, baseURL }) => {
+  const longNickname = "SyntheticCollectorWithAnIntentionallyLongUnbrokenNicknameForMobileWrapping";
+  await page.setViewportSize({ width: 320, height: 740 });
+  const fixture = await installFixture(page, baseURL, { role: "admin" });
+  await page.context().route(`${new URL(baseURL!).origin}/api/collection/daily/users`, (route) =>
+    route.fulfill({ json: { ok: true, users: [{ id: "long-name", username: longNickname, role: "user" }] } }));
+  await page.goto("/collection/daily");
+  const trigger = page.getByTestId("collection-daily-user-trigger");
+  const value = page.locator("#collection-daily-current-username-value");
+  await expect(value).toHaveText(longNickname);
+  await expect(trigger).toHaveAccessibleName(`Staff Nickname ${longNickname}`);
+  const fits = await value.evaluate((node) => {
+    const label = node.getBoundingClientRect();
+    const button = node.closest("button")!.getBoundingClientRect();
+    return node.scrollWidth <= node.clientWidth + 1 && label.bottom <= button.bottom && label.top >= button.top;
+  });
+  expect(fits).toBe(true);
+  await checkFixture(page, fixture);
+});
 
 test("Report controls applied-scope status wraps a long unbroken nickname on mobile", async ({ page, baseURL }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -205,8 +322,7 @@ for (const [width, theme] of [[1280, "light"], [390, "dark"]] as const) {
     await expect(page.locator('[data-collection-daily-date][aria-current="date"]')).toHaveCount(0);
     await next.click();
     await expectDailyPeriod(page, 2026, 10);
-    await page.locator("#collection-daily-month-input").fill("12");
-    await page.locator("#collection-daily-month-input").press("Enter");
+    await chooseDailyPeriod(page, 2026, 12);
     await expectDailyPeriod(page, 2026, 12);
     await next.click();
     await expectDailyPeriod(page, 2027, 1);
@@ -221,10 +337,7 @@ for (const [width, theme] of [[1280, "light"], [390, "dark"]] as const) {
       await expect(page.locator('[data-collection-daily-date][aria-current="date"]')).toHaveCount(1);
     }
     for (const [year, month, disabledButton] of [[2000, 1, previous], [2100, 12, next]] as const) {
-      await page.locator("#collection-daily-year-input").fill(String(year));
-      await page.locator("#collection-daily-year-input").press("Enter");
-      await page.locator("#collection-daily-month-input").fill(String(month));
-      await page.locator("#collection-daily-month-input").press("Enter");
+      await chooseDailyPeriod(page, year, month);
       await expectDailyPeriod(page, year, month);
       await expect(disabledButton).toBeDisabled();
     }
@@ -419,8 +532,9 @@ for (const [width, theme] of [[1280, "light"], [390, "dark"]] as const) {
     await expect(periodNavigation.getByRole("button", { name: "Bulan sebelumnya", exact: true })).toBeDisabled();
     await expect(periodNavigation.getByRole("button", { name: "Bulan seterusnya", exact: true })).toBeDisabled();
     await expect(periodNavigation.getByRole("button", { name: "Bulan ini", exact: true })).toBeDisabled();
-    await expect(page.locator("#collection-daily-year-input")).toBeDisabled();
-    await expect(page.locator("#collection-daily-month-input")).toBeDisabled();
+    const periodControl = width < 768 ? page.getByTestId("collection-daily-period-picker") : page.locator("#collection-daily-year-input");
+    await expect(periodControl).toBeDisabled();
+    if (width >= 768) await expect(page.locator("#collection-daily-month-input")).toBeDisabled();
     await expect(page.locator("#collection-daily-period-help")).toContainText("Simpan perubahan kalendar");
     const review = page.getByRole("region", { name: "Semakan perubahan status harian belum disimpan", exact: true });
     await expect(review).toBeVisible();
@@ -438,7 +552,7 @@ for (const [width, theme] of [[1280, "light"], [390, "dark"]] as const) {
     await discard.getByRole("button", { name: "Refresh dan buang perubahan", exact: true }).click();
     await expect(discard).toBeHidden();
     await expect(review).toHaveCount(0);
-    await expect(page.locator("#collection-daily-year-input")).toBeEnabled();
+    await expect(periodControl).toBeEnabled();
     await expect(periodNavigation.getByRole("button", { name: "Bulan sebelumnya", exact: true })).toBeEnabled();
     await expectDailyPeriod(page, 2026, 10);
     expect(fixture.overviewRequests.length).toBeGreaterThan(beforeDiscardReads);

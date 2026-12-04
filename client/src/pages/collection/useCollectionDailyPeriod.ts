@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 export const MIN_COLLECTION_DAILY_YEAR = 2000;
 export const MAX_COLLECTION_DAILY_YEAR = 2100;
 
-type CollectionDailyPeriod = { year: number; month: number };
+export type CollectionDailyPeriod = { year: number; month: number };
 
 const malaysiaDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kuala_Lumpur",
@@ -90,6 +90,14 @@ export function useCollectionDailyPeriod(now: Date) {
     return nextMonth;
   };
 
+  const selectPeriod = ({ year: nextYear, month: nextMonth }: CollectionDailyPeriod) => {
+    if (!Number.isInteger(nextYear) || nextYear < MIN_COLLECTION_DAILY_YEAR || nextYear > MAX_COLLECTION_DAILY_YEAR
+      || !Number.isInteger(nextMonth) || nextMonth < 1 || nextMonth > 12) return;
+    setPeriod({ year: nextYear, month: nextMonth });
+    setYearInput(String(nextYear));
+    setMonthInput(String(nextMonth));
+  };
+
   const goToPreviousMonth = () => setPeriod((previous) => shiftCollectionDailyPeriod(previous, -1));
   const goToNextMonth = () => setPeriod((previous) => shiftCollectionDailyPeriod(previous, 1));
   const goToCurrentMonth = (nowOverride: Date = now) => {
@@ -109,6 +117,7 @@ export function useCollectionDailyPeriod(now: Date) {
     setMonthInput,
     commitYearInput,
     commitMonthInput,
+    selectPeriod,
     goToPreviousMonth,
     goToNextMonth,
     goToCurrentMonth,

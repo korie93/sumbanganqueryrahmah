@@ -9,6 +9,11 @@ test("CollectionDailyFiltersCard renders compact desktop filter sections", () =>
     createElement(CollectionDailyFiltersCard, {
       canManage: true,
       currentUsername: "ALPHA",
+      period: { year: 2026, month: 5 },
+      onPeriodChange: () => undefined,
+      onPreviousMonth: () => undefined,
+      onNextMonth: () => undefined,
+      onCurrentMonth: () => undefined,
       yearInput: "2026",
       monthInput: "5",
       minYear: 2024,

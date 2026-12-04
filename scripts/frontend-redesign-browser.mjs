@@ -503,10 +503,21 @@ async function captureBillingSections(page, width, capture) {
 async function preparePopulatedDaily(page, fixture) {
   let dailyStep = "set actual year/month controls";
   try {
-  for (const [field, value] of [["year", fixture.year], ["month", fixture.month]]) {
-    const control = page.locator(`#collection-daily-${field}-input`);
-    await control.fill(String(value));
-    await control.press("Enter");
+  await page.getByRole("navigation", { name: "Navigasi bulan Collection Daily" }).waitFor();
+  const periodPicker = page.getByTestId("collection-daily-period-picker");
+  const compactPeriod = await periodPicker.isVisible();
+  if (compactPeriod) {
+    await periodPicker.click();
+    const dialog = page.getByRole("dialog", { name: "Pilih bulan dan tahun" });
+    await dialog.getByLabel("Bulan", { exact: true }).selectOption(String(fixture.month));
+    await dialog.getByLabel("Tahun", { exact: true }).selectOption(String(fixture.year));
+    await dialog.getByRole("button", { name: "Gunakan" }).click();
+  } else {
+    for (const [field, value] of [["year", fixture.year], ["month", fixture.month]]) {
+      const control = page.locator(`#collection-daily-${field}-input`);
+      await control.fill(String(value));
+      await control.press("Enter");
+    }
   }
   dailyStep = "choose actual synthetic nickname";
   const trigger = page.getByTestId("collection-daily-user-trigger");
@@ -532,8 +543,12 @@ async function preparePopulatedDaily(page, fixture) {
   const payload = await response.json();
   assert.equal(Number(payload.summary.monthlyTarget), 10000);
   assert.equal(Number(payload.summary.collectedToDate), 2100);
-  assert.equal(await page.locator("#collection-daily-year-input").inputValue(), "2026");
-  assert.equal(await page.locator("#collection-daily-month-input").inputValue(), "8");
+  if (compactPeriod) {
+    assert.equal(await periodPicker.getAttribute("aria-label"), "Pilih bulan dan tahun: Ogos 2026");
+  } else {
+    assert.equal(await page.locator("#collection-daily-year-input").inputValue(), "2026");
+    assert.equal(await page.locator("#collection-daily-month-input").inputValue(), "8");
+  }
   dailyStep = "verify rendered Daily summary and calendar";
   const summaryCard = page.locator(".ops-section-card").filter({ has: page.getByRole("heading", { name: "Daily Performance Summary", exact: true }) });
   // Supporting indicators can repeat the target amount; assert primary KPIs.

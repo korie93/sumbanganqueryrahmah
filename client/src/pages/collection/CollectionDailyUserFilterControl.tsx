@@ -67,7 +67,7 @@ export function CollectionDailyUserFilterControl({
 
   const triggerContent = (
     <>
-      <span id={triggerValueId} className="truncate text-left">{selectedUsersLabel}</span>
+      <span id={triggerValueId} className="min-w-0 whitespace-normal text-left [overflow-wrap:anywhere] md:truncate">{selectedUsersLabel}</span>
       {loadingUsers ? (
         <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
       ) : (
@@ -75,6 +75,7 @@ export function CollectionDailyUserFilterControl({
       )}
     </>
   );
+  const triggerClassName = "min-h-11 w-full justify-between rounded-md bg-background px-4 text-left shadow-sm sm:min-h-11 md:h-11";
 
   return (
     <Popover open={effectiveOpen} onOpenChange={(open) => { if (!disabled) onUserPopoverOpenChange(open); }}>
@@ -84,7 +85,7 @@ export function CollectionDailyUserFilterControl({
             id={triggerId}
             type="button"
             variant="outline"
-            className="h-11 min-h-11 w-full justify-between rounded-md bg-background px-4 text-left shadow-sm sm:min-h-11"
+            className={triggerClassName}
             disabled={loadingUsers || disabled}
             aria-expanded="true"
             aria-haspopup="dialog"
@@ -98,7 +99,7 @@ export function CollectionDailyUserFilterControl({
             id={triggerId}
             type="button"
             variant="outline"
-            className="h-11 min-h-11 w-full justify-between rounded-md bg-background px-4 text-left shadow-sm sm:min-h-11"
+            className={triggerClassName}
             disabled={loadingUsers || disabled}
             aria-expanded="false"
             aria-haspopup="dialog"

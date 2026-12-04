@@ -23,7 +23,7 @@ export function CollectionDailyDesktopFiltersLayout(
       </div>
 
       {props.canManage ? (
-        <CollectionDailyTargetControlsSection {...props} isMobile={false} />
+        <CollectionDailyTargetControlsSection {...props} />
       ) : null}
     </>
   );
