@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { computeCollectionDailyTimeline } from "../collection/collection-daily-utils";
+import { aggregateCollectionDailyTimelines, computeCollectionDailyTimeline } from "../collection/collection-daily-utils";
 
 function buildCalendarMonth(
   year: number,
@@ -27,6 +27,37 @@ function buildDayRange(start: number, end: number): number[] {
     values.push(day);
   }
   return values;
+}
+
+for (const [label, referenceDate, elapsed, remaining, required] of [
+  ["before the month", new Date(2026, 1, 28), 0, 5, 200],
+  ["on a shared working day", new Date(2026, 2, 3), 3, 2, 500],
+  ["on a shared day off", new Date(2026, 2, 4), 3, 2, 500],
+  ["after the month", new Date(2026, 3, 1), 5, 0, 0],
+] as const) {
+  test(`group working days count each staffed date once ${label}, regardless of staff order`, () => {
+    const period = { year: 2026, month: 3, referenceDate };
+    const makeTimeline = (workingDays: number[]) => computeCollectionDailyTimeline({
+      ...period,
+      monthlyTarget: 500,
+      calendarRows: buildCalendarMonth(period.year, period.month, workingDays),
+      amountByDate: new Map(),
+    });
+    const a = makeTimeline([1, 3]);
+    const b = makeTimeline([2, 3, 6, 8]);
+    const { summary, days } = aggregateCollectionDailyTimelines([a, b], period);
+    assert.deepEqual(aggregateCollectionDailyTimelines([b, a], period).summary, summary);
+    assert.deepEqual(days.filter((day) => day.isWorkingDay).map((day) => day.day), [1, 2, 3, 6, 8]);
+    assert.equal(summary.workingDays, 5);
+    assert.equal(summary.elapsedWorkingDays, elapsed);
+    assert.equal(summary.remainingWorkingDays, remaining);
+    assert.equal(summary.requiredPerRemainingWorkingDay, required);
+    assert.equal(summary.remainingTarget, 1000);
+    assert.equal(summary.expectedProgressAmount, a.summary.expectedProgressAmount + b.summary.expectedProgressAmount);
+    const single = aggregateCollectionDailyTimelines([a], period).summary;
+    assert.equal(single.remainingWorkingDays, a.summary.remainingWorkingDays);
+    assert.equal(single.requiredPerRemainingWorkingDay, a.summary.requiredPerRemainingWorkingDay);
+  });
 }
 
 test("computeCollectionDailyTimeline keeps daily requirements capped by remaining target and working days", () => {
@@ -163,6 +194,21 @@ test("computeCollectionDailyTimeline aligns expected progress with working days 
   assert.equal(timeline.summary.remainingTarget, 60000);
   assert.equal(timeline.summary.requiredPerRemainingWorkingDay, 8571.43);
   assert.ok(timeline.summary.expectedProgressAmount <= timeline.summary.monthlyTarget);
+});
+
+test("the last scheduled day includes any rounding remainder in expected progress and carry", () => {
+  const timeline = computeCollectionDailyTimeline({
+    year: 2026,
+    month: 3,
+    referenceDate: new Date(2026, 2, 5),
+    monthlyTarget: 1000,
+    calendarRows: buildCalendarMonth(2026, 3, [1, 3, 5]),
+    amountByDate: new Map([["2026-03-01", 999.99]]),
+  });
+  assert.equal(timeline.summary.expectedProgressAmount, 1000);
+  assert.equal(timeline.summary.progressVarianceAmount, -0.01);
+  assert.equal(timeline.days[4]?.carryOut, 0.01);
+  assert.equal(timeline.days[5]?.carryIn, 0.01);
 });
 
 test("computeCollectionDailyTimeline never inflates remaining target when collected exceeds monthly target", () => {

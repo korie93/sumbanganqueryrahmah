@@ -335,6 +335,7 @@ test("collection daily receipt viewer utils map daily receipts into collection r
     originalFileName: "receipt-1.PDF",
     originalMimeType: "application/pdf",
     fileSize: 1234,
+    receiptAmount: "25.00",
     createdAt: "2026-03-31T08:00:00.000Z",
   };
 
@@ -349,7 +350,7 @@ test("collection daily receipt viewer utils map daily receipts into collection r
     originalMimeType: "application/pdf",
     originalExtension: "pdf",
     fileSize: 1234,
-    receiptAmount: null,
+    receiptAmount: "25.00",
     extractedAmount: null,
     extractionStatus: "unprocessed",
     extractionConfidence: null,
@@ -378,6 +379,13 @@ test("collection daily receipt viewer utils map daily receipts into collection r
   assert.equal(mappedRecord.id, "record-1");
   assert.equal(mappedRecord.amount, "25.00");
   assert.equal(mappedRecord.receiptCount, 1);
+  assert.equal(mappedRecord.receiptTotalAmount, "25.00");
+  assert.equal(mapDailyRecordToCollectionRecord({
+    ...record, receipts: [receipt, { ...receipt, id: "extra", receiptAmount: "12.03" }],
+  }).receiptTotalAmount, "37.03");
+  assert.equal(mapDailyRecordToCollectionRecord({
+    ...record, receipts: [receipt, { ...receipt, id: "legacy", receiptAmount: null }],
+  }).receiptTotalAmount, "");
   assert.equal(mappedRecord.receipts[0]?.originalExtension, "pdf");
   assert.match(mappedRecord.receiptValidationMessage || "", /menunggu semakan/i);
 });

@@ -1,4 +1,4 @@
-import { formatCollectionAmountMyrString } from "@shared/collection-amount-types";
+import { formatCollectionAmountFromCents, formatCollectionAmountMyrString, parseCollectionAmountToCents } from "@shared/collection-amount-types";
 import type {
   CollectionDailyDayDetailsResponse,
   CollectionRecord,
@@ -32,7 +32,7 @@ export function mapDailyReceiptToCollectionReceipt(
     originalMimeType: receipt.originalMimeType,
     originalExtension: inferReceiptExtension(receipt.originalFileName),
     fileSize: receipt.fileSize,
-    receiptAmount: null,
+    receiptAmount: receipt.receiptAmount ?? null,
     extractedAmount: null,
     extractionStatus: "unprocessed",
     extractionConfidence: null,
@@ -59,7 +59,7 @@ export function mapDailyRecordToCollectionRecord(record: CollectionDailyDayRecor
     amount: formatCollectionAmountMyrString(record.amount),
     receiptFile: null,
     receipts,
-    receiptTotalAmount: "0.00",
+    receiptTotalAmount: getDailyReceiptTotal(receipts),
     receiptValidationStatus: "unverified",
     receiptValidationMessage:
       receipts.length > 0
@@ -71,6 +71,17 @@ export function mapDailyRecordToCollectionRecord(record: CollectionDailyDayRecor
     collectionStaffNickname: record.collectionStaffNickname,
     createdAt: record.createdAt,
   };
+}
+
+// An incomplete total uses the shared preview's missing-value display.
+function getDailyReceiptTotal(receipts: CollectionRecordReceipt[]): string {
+  let totalCents = 0;
+  for (const receipt of receipts) {
+    const cents = parseCollectionAmountToCents(receipt.receiptAmount, { allowZero: true });
+    if (cents === null || !Number.isSafeInteger(totalCents + cents)) return "";
+    totalCents += cents;
+  }
+  return formatCollectionAmountFromCents(totalCents);
 }
 
 export function buildCollectionDailyReceiptKey(recordId: string, receiptId?: string | null) {

@@ -25,34 +25,19 @@ export function isDefaultWorkingDay(year: number, month: number, day: number): b
   return weekday !== 0 && weekday !== 6;
 }
 
-export function getElapsedWorkingDaysCount(
-  year: number,
-  month: number,
+export type CollectionDailyPeriod = { year: number; month: number; referenceDate: Date };
+
+export function getWorkingDayCounts(
   workingFlags: boolean[],
-  referenceDate: Date,
-): number {
-  const daysInMonth = workingFlags.length;
+  { year, month, referenceDate }: CollectionDailyPeriod,
+) {
+  const workingDays = workingFlags.filter(Boolean).length;
   const referenceYear = referenceDate.getFullYear();
   const referenceMonth = referenceDate.getMonth() + 1;
-  const referenceDay = referenceDate.getDate();
-
-  if (referenceYear < year || (referenceYear === year && referenceMonth < month)) {
-    return 0;
-  }
-
-  const effectiveLastDay =
-    referenceYear > year || (referenceYear === year && referenceMonth > month)
-      ? daysInMonth
-      : Math.min(daysInMonth, Math.max(0, referenceDay));
-
-  let elapsedWorkingDays = 0;
-  for (let day = 1; day <= effectiveLastDay; day += 1) {
-    if (workingFlags[day - 1]) {
-      elapsedWorkingDays += 1;
-    }
-  }
-
-  return elapsedWorkingDays;
+  const monthOffset = (referenceYear - year) * 12 + referenceMonth - month;
+  const elapsedWorkingDays = monthOffset < 0 ? 0 : monthOffset > 0 ? workingDays
+    : workingFlags.slice(0, referenceDate.getDate()).filter(Boolean).length;
+  return { workingDays, elapsedWorkingDays, remainingWorkingDays: workingDays - elapsedWorkingDays };
 }
 
 export function getCollectionDailyStatus(params: {

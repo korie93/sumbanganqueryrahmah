@@ -540,6 +540,7 @@ export type CollectionDailyDayDetailsResponse = {
       originalFileName: string;
       originalMimeType: string;
       fileSize: number;
+      receiptAmount: CollectionAmountMyrString | null;
       createdAt: string;
     }>;
   }>;

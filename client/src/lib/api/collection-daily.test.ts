@@ -425,6 +425,10 @@ test("getCollectionDailyDayDetails normalizes malformed payloads into a safe sha
               {
                 originalFileName: "receipt-1.jpg",
               },
+              { receiptAmount: "500.25" },
+              { receiptAmount: 0 },
+              { receiptAmount: "unavailable" },
+              { receiptAmount: null, extractedAmount: "15.75" },
             ],
           },
         ],
@@ -451,6 +455,8 @@ test("getCollectionDailyDayDetails normalizes malformed payloads into a safe sha
     assert.equal(response.records[0]?.paymentReference, "ACC-1");
     assert.equal(response.records[0]?.receipts[0]?.originalFileName, "receipt-1.jpg");
     assert.equal(response.records[0]?.receipts[0]?.originalMimeType, "application/octet-stream");
+    assert.deepEqual(response.records[0]?.receipts.map(receipt => receipt.receiptAmount),
+      [null, "500.25", "0.00", null, null]);
   } finally {
     globalThis.fetch = originalFetch;
   }

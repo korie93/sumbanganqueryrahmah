@@ -13,6 +13,8 @@ type Receipt = {
   originalFileName: string;
   originalMimeType: string;
   fileSize: number;
+  receiptAmount: string | null;
+  extractedAmount?: string;
   createdAt: Date;
 };
 
@@ -138,16 +140,16 @@ function createCollectionDailyService() {
           paymentDate: "2026-03-01",
           amount: "1000",
           receiptFile: "/uploads/receipt-a1.pdf",
-          receipts: [
-            {
-              id: "receipt-alpha-1",
-              storagePath: "/uploads/receipt-a1.pdf",
-              originalFileName: "receipt-a1.pdf",
-              originalMimeType: "application/pdf",
-              fileSize: 1024,
-              createdAt: new Date("2026-03-01T10:00:00.000Z"),
-            },
-          ],
+          receipts: ["500.25", "499.75", "0.00", null].map((receiptAmount, index) => ({
+            id: `receipt-alpha-${index + 1}`,
+            storagePath: `/uploads/receipt-a${index + 1}.pdf`,
+            originalFileName: `receipt-a${index + 1}.pdf`,
+            originalMimeType: "application/pdf",
+            fileSize: 1024,
+            receiptAmount,
+            extractedAmount: "999.99",
+            createdAt: new Date("2026-03-01T10:00:00.000Z"),
+          })),
           createdByLogin: "alpha.user",
           collectionStaffNickname: "Collector Alpha",
           createdAt: new Date("2026-03-01T10:00:00.000Z"),
@@ -1251,7 +1253,13 @@ test("Collection daily day-details returns paginated records with receipt metada
   assert.equal(pageOne.pagination.totalPages, 2);
   assert.equal(pageOne.records.length, 1);
   assert.equal(pageOne.records[0].id, "alpha-1");
-  assert.equal(pageOne.records[0].receipts.length, 1);
+  assert.deepEqual(pageOne.usernames, ["Collector Alpha", "Collector Beta"]);
+  assert.deepEqual(pageOne.records[0].receipts.map(({ id, receiptAmount }) => [id, receiptAmount]), [
+    ["receipt-alpha-1", "500.25"],
+    ["receipt-alpha-2", "499.75"],
+    ["receipt-alpha-3", "0.00"],
+    ["receipt-alpha-4", null],
+  ]);
   assert.equal(pageOne.records[0].receipts[0].storagePath, "/uploads/receipt-a1.pdf");
   assert.equal(pageOne.records[0].receipts[0].originalFileName, "receipt-a1.pdf");
   assert.equal(pageOne.message, "Collection recorded but daily target not achieved.");
@@ -1396,6 +1404,21 @@ test("Collection daily user role cannot request other staff nicknames", async ()
     ),
     /User hanya boleh melihat data sendiri/i,
   );
+});
+
+test("Collection daily day-details keeps the signed-in nickname scope on an empty date", async () => {
+  const { service } = createCollectionDailyService();
+  const result = await service.getDailyDayDetails(
+    buildAuthUser({
+      username: "alpha.user",
+      role: "user",
+      userId: "user-alpha",
+      activityId: "activity-user-alpha",
+    }),
+    { date: "2026-03-03" },
+  );
+  assert.deepEqual(result.usernames, ["Collector Alpha"]);
+  assert.deepEqual(result.records, []);
 });
 
 test("Collection daily overview recalculates immediately after record ownership/date/amount edits", async () => {

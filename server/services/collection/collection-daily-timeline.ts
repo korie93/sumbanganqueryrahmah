@@ -3,10 +3,11 @@ import {
   buildDateKey,
   buildEmptyCollectionDailyOverviewSummary,
   getCollectionDailyStatus,
-  getElapsedWorkingDaysCount,
   getRequiredPerRemainingWorkingDay,
+  getWorkingDayCounts,
   isDefaultWorkingDay,
   roundMoney,
+  type CollectionDailyPeriod,
 } from "./collection-daily-helpers";
 import type {
   CollectionDailyCalendarInput,
@@ -29,6 +30,7 @@ function resolveLatestCalendarMetadata(entries: CollectionDailyTimelineDay[]) {
 
 export function aggregateCollectionDailyTimelines(
   timelines: CollectionDailyTimeline[],
+  period: CollectionDailyPeriod,
 ): CollectionDailyTimelineAggregate {
   if (timelines.length === 0) {
     return {
@@ -54,11 +56,8 @@ export function aggregateCollectionDailyTimelines(
     const carryIn = roundMoney(dayEntries.reduce((sum, entry) => sum + entry.carryIn, 0));
     const carryOut = roundMoney(dayEntries.reduce((sum, entry) => sum + entry.carryOut, 0));
     const customerCount = dayEntries.reduce((sum, entry) => sum + entry.customerCount, 0);
-    const status = getCollectionDailyStatus({
-      isWorkingDay: dayEntries.some((entry) => entry.isWorkingDay),
-      amount,
-      target,
-    });
+    const isWorkingDay = dayEntries.some((entry) => entry.isWorkingDay);
+    const status = getCollectionDailyStatus({ isWorkingDay, amount, target });
     const allHoliday = dayEntries.length > 0 && dayEntries.every((entry) => entry.isHoliday);
     const leaveTypes = Array.from(
       new Set(
@@ -96,7 +95,7 @@ export function aggregateCollectionDailyTimelines(
       carryIn,
       carryOut,
       calendarStatus,
-      isWorkingDay: dayEntries.some((entry) => entry.isWorkingDay),
+      isWorkingDay,
       isHoliday: allHoliday,
       holidayName: allHoliday
         ? leaveTypes.join(", ") || notes.join(", ") || sample?.holidayName || null
@@ -128,9 +127,9 @@ export function aggregateCollectionDailyTimelines(
     timelines.reduce((sum, timeline) => sum + timeline.summary.expectedProgressAmount, 0),
   );
   const progressVarianceAmount = roundMoney(collectedAmount - expectedProgressAmount);
-  const workingDays = timelines[0]?.summary.workingDays || 0;
-  const elapsedWorkingDays = timelines[0]?.summary.elapsedWorkingDays || 0;
-  const remainingWorkingDays = timelines[0]?.summary.remainingWorkingDays || 0;
+  const { workingDays, elapsedWorkingDays, remainingWorkingDays } = getWorkingDayCounts(
+    days.map((day) => day.isWorkingDay), period,
+  );
   const requiredPerRemainingWorkingDay = getRequiredPerRemainingWorkingDay(
     balancedAmount,
     remainingWorkingDays,
@@ -182,22 +181,23 @@ export function computeCollectionDailyTimeline({
   }
 
   const workingFlags: boolean[] = [];
-  let workingDays = 0;
   for (let day = 1; day <= daysInMonth; day += 1) {
     const override = calendarByDay.get(day);
     const isWorkingDay = override
-      ? Boolean(override.isWorkingDay) && !Boolean(override.isHoliday)
+      ? override.isWorkingDay && !override.isHoliday
       : isDefaultWorkingDay(year, month, day);
     workingFlags.push(isWorkingDay);
-    if (isWorkingDay) {
-      workingDays += 1;
-    }
   }
 
+  const { workingDays, elapsedWorkingDays, remainingWorkingDays } = getWorkingDayCounts(
+    workingFlags, { year, month, referenceDate },
+  );
   const safeMonthlyTarget = roundMoney(Math.max(0, parseCollectionAmountMyrNumber(monthlyTarget || 0)));
   const baseDailyTarget = workingDays > 0 ? roundMoney(safeMonthlyTarget / workingDays) : 0;
-  const elapsedWorkingDays = getElapsedWorkingDaysCount(year, month, workingFlags, referenceDate);
-  const remainingWorkingDays = Math.max(0, workingDays - elapsedWorkingDays);
+  const expectedAtWorkingDay = (count: number) =>
+    workingDays > 0 && count === workingDays
+      ? safeMonthlyTarget
+      : roundMoney(Math.min(safeMonthlyTarget, baseDailyTarget * count));
 
   let collectedAmount = 0;
   let completedDays = 0;
@@ -220,9 +220,7 @@ export function computeCollectionDailyTimeline({
     const elapsedBeforeDay = isWorkingDay
       ? Math.max(0, workingDaysElapsedInMonth - 1)
       : workingDaysElapsedInMonth;
-    const expectedBeforeDay = roundMoney(
-      Math.min(safeMonthlyTarget, baseDailyTarget * elapsedBeforeDay),
-    );
+    const expectedBeforeDay = expectedAtWorkingDay(elapsedBeforeDay);
     const carryIn = roundMoney(Math.max(0, expectedBeforeDay - collectedBeforeDay));
     const remainingTargetBeforeDay = roundMoney(
       Math.max(0, safeMonthlyTarget - collectedBeforeDay),
@@ -235,9 +233,7 @@ export function computeCollectionDailyTimeline({
       : 0;
     const status = getCollectionDailyStatus({ isWorkingDay, amount, target });
     collectedAmount = roundMoney(collectedBeforeDay + amount);
-    const expectedAfterDay = roundMoney(
-      Math.min(safeMonthlyTarget, baseDailyTarget * workingDaysElapsedInMonth),
-    );
+    const expectedAfterDay = expectedAtWorkingDay(workingDaysElapsedInMonth);
     const carryOut = roundMoney(Math.max(0, expectedAfterDay - collectedAmount));
     if (status === "neutral") {
       neutralDays += 1;
@@ -272,9 +268,7 @@ export function computeCollectionDailyTimeline({
   }
 
   const remainingTarget = roundMoney(Math.max(0, safeMonthlyTarget - collectedAmount));
-  const expectedProgressAmount = roundMoney(
-    Math.min(safeMonthlyTarget, baseDailyTarget * elapsedWorkingDays),
-  );
+  const expectedProgressAmount = expectedAtWorkingDay(elapsedWorkingDays);
 
   return {
     daysInMonth,

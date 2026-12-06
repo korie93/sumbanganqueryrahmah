@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CollectionDailyDayDetailsResponse } from "@/lib/api/collection-types";
+import { getCollectionDailyDialogDescription } from "@/pages/collection/collection-daily-day-status-text";
 import {
   collectionDailyDayDetailsReducer as reduce,
   initialCollectionDailyDayDetailsState as initial,
@@ -20,6 +21,19 @@ function loaded() {
   const pending = reduce(initial, { type: "begin", requestId: 1, scopeKey: "synthetic", date: "2026-10-17" });
   return reduce(pending, { type: "success", requestId: 1, details: details() });
 }
+
+test("daily dialog describes the staff confirmed by the server even when a day has no records", () => {
+  const selected = reduce(initial, { type: "begin", requestId: 1, scopeKey: "requested", date: "2026-10-17" });
+  assert.equal(getCollectionDailyDialogDescription(selected.dayDetails?.usernames), "Rekod kutipan dan resit untuk tarikh dipilih.");
+  for (const [usernames, expected] of [
+    [[], "Rekod kutipan dan resit untuk tarikh dipilih."],
+    [["ALPHA"], "Kutipan untuk ALPHA"],
+    [["ALPHA", "BETA", "GAMMA"], "Jumlah kutipan untuk 3 staf terpilih"],
+  ] as const) {
+    const result = reduce(selected, { type: "success", requestId: 1, details: { ...details(), usernames: [...usernames] } });
+    assert.equal(getCollectionDailyDialogDescription(result.dayDetails?.usernames), expected);
+  }
+});
 
 test("daily details keeps summary only for pagination within the same date and staff scope", () => {
   const current = loaded();
