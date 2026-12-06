@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createDocument } from "domino";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { OperationalMetric, OperationalSummaryStrip } from "@/components/layout/OperationalPage";
 import type { CollectionDailyOverviewResponse } from "@/lib/api";
 import { CollectionDailySummaryCard } from "@/pages/collection/CollectionDailySummaryCard";
 import { CollectionDailyCalendarCard } from "@/pages/collection/CollectionDailyCalendarCard";
@@ -61,20 +63,37 @@ function renderSummary(overrides: Partial<CollectionDailyOverviewResponse["summa
 }
 
 function progressText(markup: string) {
-  const start = markup.indexOf('aria-label="Monthly target progress"');
-  const contentStart = markup.indexOf(">", start);
-  const end = markup.indexOf("</section>", contentStart);
-  assert.ok(start >= 0 && end > contentStart, "the monthly progress section must be present");
-  return markup.slice(contentStart + 1, end).replace(/<[^>]+>/g, "");
+  const status = createDocument(markup).querySelector(
+    'section[aria-label="Monthly target progress"] .collection-daily-progress-status',
+  );
+  assert.ok(status?.textContent, "the monthly progress status must be present");
+  return status.textContent;
 }
 
 function primaryMetricText(markup: string, label: string) {
-  const labelHtml = `>${label}</p>`;
-  const start = markup.indexOf(labelHtml);
-  const end = markup.indexOf("</div>", start);
-  assert.ok(start >= 0 && end > start, `missing ${label} metric`);
-  return markup.slice(start + labelHtml.length, end).replace(/<[^>]+>/g, "");
+  const primary = createDocument(markup).querySelector(".collection-daily-summary-metrics");
+  assert.ok(primary, "the primary summary metrics must be present");
+  const metric = Array.from(primary.querySelectorAll(".ops-metric"))
+    .find(item => item.querySelector(".ops-metric-label")?.textContent === label);
+  const value = metric?.querySelector(".ops-metric-value");
+  assert.ok(value?.textContent, `missing ${label} metric value`);
+  return value.textContent;
 }
+
+test("monthly progress reads only the status line, excluding the adjacent elapsed days", () => {
+  const markup = renderSummary({ progressVarianceAmount: 0 });
+  assert.equal(progressText(markup), "42.0% dikutip · Mengikut sasaran setakat tarikh laporan");
+});
+
+test("a primary metric reads its displayed value without the supporting note", () => {
+  const markup = renderToStaticMarkup(
+    <OperationalSummaryStrip className="collection-daily-summary-metrics">
+      <OperationalMetric label="Remaining Target" value={<><span>RM 20</span>{" & baki"}</>}
+        supporting="Compared with yesterday" />
+    </OperationalSummaryStrip>,
+  );
+  assert.equal(primaryMetricText(markup, "Remaining Target"), "RM 20 & baki");
+});
 
 test("CollectionDailySummaryCard separates primary and supporting indicators", () => {
   const markup = renderToStaticMarkup(
