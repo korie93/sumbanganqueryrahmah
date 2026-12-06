@@ -206,7 +206,7 @@ function CollectionStoredReceipts({
                     {receiptLabel}
                   </span>
                   <span className="flex min-w-0 items-baseline gap-1 text-2xs font-normal text-muted-foreground">
-                    <span className="truncate" title={receiptFileName}>{receiptFileName}</span>
+                    <span className="truncate" title={receiptFileName} aria-label={receiptFileName}>{receiptFileName}</span>
                     <span className="shrink-0">· {receiptTypeLabel} · {formatCollectionReceiptFileSize(receipt.fileSize)}</span>
                   </span>
                 </span>
