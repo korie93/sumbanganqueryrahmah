@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { receiptPng } from "./helpers/collection-records-fixture";
 import { checkFixture, installFixture as installSessionFixture, nickname } from "./helpers/save-collection-fixture";
 
 // Production frontend, loopback static assets and explicit synthetic responses.
@@ -33,6 +34,56 @@ function createRequestGate() {
   let release!: () => void;
   const wait = new Promise<void>((resolve) => { release = resolve; });
   return { wait, release };
+}
+
+for (const [width, theme] of [[320, "dark"], [1366, "light"]] as const) {
+  test(`Daily receipt amounts identify the file and staff scope at ${width}px`, async ({ page, baseURL }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 320 ? 740 : 900 });
+    const staff = width === 320 ? [nickname] : [nickname, alternateNickname];
+    const names = ["bank-transfer-confirmation.png", "bank-transfer-confirmation.png", "legacy.png"];
+    const receipts = ["500.00", "300.00", null].map((receiptAmount, index) => ({
+      id: `receipt-${index + 1}`, receiptAmount, originalFileName: names[index], storagePath: `fixture/${index}.png`,
+      originalMimeType: "image/png", fileSize: receiptPng.length, createdAt: "2026-10-02T08:00:00Z",
+    }));
+    const fixture = await installFixture(page, baseURL, {
+      theme, onDailyDetails: (route, _request, response) => route.fulfill({ json: {
+        ...response, usernames: staff, records: response.records.map(record => ({ ...record, receipts })),
+      } }),
+    });
+    const received: string[] = [];
+    await page.route(`${baseURL}/api/collection/daily-2026-10-02-1/receipts/receipt-2/view`, async route => {
+      received.push(route.request().method());
+      await route.fulfill({ contentType: "image/png", body: receiptPng });
+    });
+    await page.goto("/collection/daily");
+    await page.getByTestId("collection-daily-day-2").click();
+    const dialog = page.getByTestId("collection-daily-day-dialog");
+    await expect(dialog).toHaveAccessibleDescription(staff.length === 1 ? `Kutipan untuk ${nickname}` : "Jumlah kutipan untuk 2 staf terpilih");
+    const section = dialog.getByRole("region", { name: /Stored receipts for Synthetic/ });
+    const buttons = section.getByRole("button");
+    await expect(buttons).toHaveCount(3);
+    for (const [i, amount] of [/RM\s*500\.00/, /RM\s*300\.00/, /Amaun belum direkodkan/].entries()) {
+      await expect(buttons.nth(i)).toHaveAccessibleName(new RegExp(`Resit ${i + 1} · ${amount.source}, ${names[i]}`));
+      await expect(buttons.nth(i)).toContainText(names[i]);
+    }
+    await section.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    for (const button of await buttons.all()) {
+      expect(await button.evaluate(el => {
+        const bounds = el.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 && bounds.height >= 44;
+      })).toBe(true);
+    }
+    await section.screenshot({ path: testInfo.outputPath("resit.png") });
+    await buttons.nth(1).click();
+    const preview = page.getByRole("dialog", { name: "Receipt Preview", exact: true });
+    await expect(preview.getByRole("img", { name: names[1] })).toBeVisible();
+    expect(received).toEqual(["GET"]);
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(buttons.nth(1)).toBeFocused();
+    await checkFixture(page, fixture);
+  });
 }
 
 async function expectDailyPeriod(page: Page, year: number, month: number) {
@@ -87,7 +138,7 @@ async function closeMobileFilters(page: Page) {
 
 async function installFixture(page: Page, baseURL: string | undefined, options: {
   role?: "admin" | "user" | "superuser"; theme?: "light" | "dark"; additionalNickname?: string;
-  noMonthlyTarget?: boolean;
+  noMonthlyTarget?: boolean; noRemainingWorkingDays?: boolean;
   onDailyDetails?: (route: Route, request: DailyDetailsRequest, response: ReturnType<typeof buildDailyDetailsFixture>) => Promise<unknown>;
 } = {}) {
   const fixture = await installSessionFixture(page, baseURL, { ...options, additionalNickname: options.additionalNickname ?? alternateNickname });
@@ -120,6 +171,11 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
           baseDailyTarget: 1000, dailyTarget: 1000, expectedProgressAmount: 10000,
           progressVarianceAmount: 5000, completedDays: 10, incompleteDays: 0,
           noCollectionDays: 0, neutralDays: 21,
+          ...(options.noRemainingWorkingDays ? {
+            workingDays: 10, elapsedWorkingDays: 10, remainingWorkingDays: 0, requiredPerRemainingWorkingDay: 0,
+            baseDailyTarget: 3100, dailyTarget: 3100, expectedProgressAmount: 31000, progressVarianceAmount: -16000,
+            completedDays: 0, incompleteDays: 10,
+          } : {}),
           ...(options.noMonthlyTarget ? {
             monthlyTarget: 0, remainingTarget: 0, balancedAmount: 0, requiredPerRemainingWorkingDay: 0,
             baseDailyTarget: 0, dailyTarget: 0, expectedProgressAmount: 0, progressVarianceAmount: 15000,
@@ -130,6 +186,11 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
           amount: index < 10 ? 1500 : 0, target: options.noMonthlyTarget ? 0 : 1000, calendarStatus: "WORKING",
           leaveType: null, note: null, isWorkingDay: true, isHoliday: false,
           holidayName: null, customerCount: index === 0 ? 12 : index < 10 ? 1 : 0, status: index < 10 ? "green" : "neutral",
+          ...(options.noRemainingWorkingDays ? {
+            target: index < 10 ? 3100 : 0, calendarStatus: index < 10 ? "WORKING" : "HOLIDAY",
+            isWorkingDay: index < 10, isHoliday: index >= 10, leaveType: index < 10 ? null : "OFF",
+            status: index < 10 ? "yellow" : "neutral",
+          } : {}),
         })),
       });
     }
@@ -166,6 +227,7 @@ test("Report controls Daily mobile period picker previews and applies a year and
   await expectDailyPeriod(page, 2026, 10);
   const summary = page.locator(".collection-daily-summary-card");
   await expect(summary.getByText("Tiada sasaran bulanan", { exact: true })).toBeVisible();
+  await expect(summary.locator(".collection-daily-progress-status")).not.toContainText(/RM/);
   await expect(summary.getByRole("progressbar")).toHaveCount(0);
   await expect(summary.locator(".ops-metric").filter({ hasText: "Collected To Date" })).toContainText(/RM\s*15,000\.00/);
   const guide = page.getByRole("region", { name: "Collection Daily role guidance" });
@@ -223,6 +285,7 @@ for (const width of [375, 768, 1024, 1280, 1440]) {
       const fixture = await installFixture(page, baseURL, { role: "superuser", theme });
       await page.goto("/collection/daily");
       const summary = page.locator(".collection-daily-summary-card");
+      await expect(summary.locator(".collection-daily-progress-status")).toContainText(/48\.4% dikutip.*RM\s*5,000\.00 melebihi sasaran setakat tarikh laporan/);
       const primaryMetrics = summary.locator(".collection-daily-summary-content > .collection-daily-summary-metrics");
       const values = primaryMetrics.locator(".ops-metric-value");
       await expect(values).toHaveCount(4);
@@ -254,6 +317,35 @@ for (const width of [375, 768, 1024, 1280, 1440]) {
       await checkFixture(page, fixture);
     });
   }
+}
+
+for (const [width, theme] of [[320, "dark"], [1366, "light"]] as const) {
+  test(`Report controls Daily shows an outstanding balance without a daily rate at ${width}px ${theme}`, async ({ page, baseURL }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 320 ? 740 : 900 });
+    const fixture = await installFixture(page, baseURL, { theme, noRemainingWorkingDays: true });
+    await page.goto("/collection/daily");
+    const summary = page.locator(".collection-daily-summary-card");
+    const rate = summary.locator(".ops-metric").filter({ hasText: "Required Per Remaining Day" });
+    await expect(rate.getByText("Tiada hari bekerja berbaki", { exact: true })).toBeVisible();
+    await expect(rate).not.toContainText(/RM\s*0\.00/);
+    await expect(summary.locator(".ops-metric").filter({ hasText: "Remaining Target" })).toContainText(/RM\s*16,000\.00/);
+    await expect(summary.locator(".collection-daily-progress-status")).toContainText(/RM\s*16,000\.00 di bawah sasaran setakat tarikh laporan/);
+    await page.evaluate(() => document.fonts.ready);
+    for (const text of [rate.locator(".ops-metric-value"), summary.locator(".collection-daily-progress-status")]) {
+      expect(await text.evaluate((el) => {
+        const outer = el.parentElement!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const ink = range.getBoundingClientRect();
+        return ink.left >= outer.left - 1 && ink.right <= outer.right + 1
+          && ink.top >= outer.top - 1 && ink.bottom <= outer.bottom + 1 && el.scrollWidth <= el.clientWidth + 1;
+      })).toBe(true);
+    }
+    const evidence = testInfo.outputPath(`summary-${width}-${theme}.png`);
+    await summary.screenshot({ path: evidence });
+    await testInfo.attach(`daily-summary-outstanding-${theme}-${width}`, { path: evidence, contentType: "image/png" });
+    await checkFixture(page, fixture);
+  });
 }
 
 test("Report controls Daily keeps a long staff nickname legible on a narrow phone", async ({ page, baseURL }) => {

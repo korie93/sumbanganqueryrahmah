@@ -54,6 +54,28 @@ const overview: CollectionDailyOverviewResponse = {
   },
 };
 
+function renderSummary(overrides: Partial<CollectionDailyOverviewResponse["summary"]>) {
+  return renderToStaticMarkup(createElement(CollectionDailySummaryCard, {
+    overview: { ...overview, summary: { ...overview.summary, ...overrides } },
+  }));
+}
+
+function progressText(markup: string) {
+  const start = markup.indexOf('aria-label="Monthly target progress"');
+  const contentStart = markup.indexOf(">", start);
+  const end = markup.indexOf("</section>", contentStart);
+  assert.ok(start >= 0 && end > contentStart, "the monthly progress section must be present");
+  return markup.slice(contentStart + 1, end).replace(/<[^>]+>/g, "");
+}
+
+function primaryMetricText(markup: string, label: string) {
+  const labelHtml = `>${label}</p>`;
+  const start = markup.indexOf(labelHtml);
+  const end = markup.indexOf("</div>", start);
+  assert.ok(start >= 0 && end > start, `missing ${label} metric`);
+  return markup.slice(start + labelHtml.length, end).replace(/<[^>]+>/g, "");
+}
+
 test("CollectionDailySummaryCard separates primary and supporting indicators", () => {
   const markup = renderToStaticMarkup(
     createElement(CollectionDailySummaryCard, {
@@ -71,7 +93,7 @@ test("CollectionDailySummaryCard separates primary and supporting indicators", (
   assert.doesNotMatch(markup, /<details[^>]* open/);
   assert.doesNotMatch(markup, /rounded-2xl|shadow-sm/);
   assert.match(markup, /value="42"/);
-  assert.match(markup, /42\.0% of monthly target collected/);
+  assert.match(progressText(markup), /42\.0% dikutip/);
   for (const value of ["100,000.00", "42,000.00", "58,000.00", "4,833.33", "3,454.55"]) {
     assert.ok(markup.includes(value), value);
   }
@@ -90,7 +112,7 @@ test("a zero monthly target shows a neutral status alongside collections and wor
       },
     }));
     assert.match(markup, /Tiada sasaran bulanan/);
-    assert.doesNotMatch(markup, /<progress\b|Monthly target completed|% of monthly target collected/);
+    assert.doesNotMatch(markup, /<progress\b|Sasaran bulanan tercapai|% dikutip|sasaran setakat tarikh laporan/);
     assert.ok(markup.includes(`Collected To Date</p><p class="ops-metric-value text-success">${formatAmountRM(collectedAmount)}</p>`));
     assert.match(markup, /Remaining Target<\/p><p class="ops-metric-value text-foreground">/);
     assert.match(markup, /Elapsed 10\/22 working days/);
@@ -102,13 +124,66 @@ test("meeting or exceeding a positive monthly target completes the progress bar"
     const markup = renderToStaticMarkup(createElement(CollectionDailySummaryCard, {
       overview: {
         ...overview,
-        summary: { ...overview.summary, collectedToDate: collectedAmount, collectedAmount, remainingTarget: 0 },
+        summary: {
+          ...overview.summary, collectedToDate: collectedAmount, collectedAmount,
+          remainingTarget: 0, remainingWorkingDays: 0, requiredPerRemainingWorkingDay: 0,
+        },
       },
     }));
-    assert.match(markup, /Monthly target completed/);
+    assert.match(markup, /Sasaran bulanan tercapai/);
     assert.match(markup, /<progress\b[^>]*value="100"/);
-    assert.doesNotMatch(markup, /Tiada sasaran bulanan/);
+    assert.doesNotMatch(markup, /Tiada sasaran bulanan|Tiada hari bekerja berbaki|sasaran setakat tarikh laporan/);
+    assert.equal(primaryMetricText(markup, "Required Per Remaining Day"), formatAmountRM(0));
   }
+});
+
+test("an outstanding target stays visible even when there is no day left to divide it by", () => {
+  for (const workingDays of [0, 22]) {
+    const markup = renderSummary({
+      monthlyTarget: 10000, collectedAmount: 8000, collectedToDate: 8000,
+      remainingTarget: 2000, balancedAmount: 2000,
+      workingDays, elapsedWorkingDays: workingDays, remainingWorkingDays: 0,
+      requiredPerRemainingWorkingDay: 0,
+    });
+    assert.equal(primaryMetricText(markup, "Remaining Target"), formatAmountRM(2000));
+    assert.equal(primaryMetricText(markup, "Required Per Remaining Day"), "Tiada hari bekerja berbaki");
+    assert.doesNotMatch(progressText(markup), /Sasaran bulanan tercapai/);
+  }
+});
+
+test("the visible progress line explains the signed variance for the reporting period", () => {
+  for (const [variance, expectation] of [
+    [-3454.55, `${formatAmountRM(3454.55)} di bawah sasaran setakat tarikh laporan`],
+    [3454.55, `${formatAmountRM(3454.55)} melebihi sasaran setakat tarikh laporan`],
+    [0, "Mengikut sasaran setakat tarikh laporan"],
+  ] as const) {
+    const status = progressText(renderSummary({
+      expectedProgressAmount: 42000 - variance, progressVarianceAmount: variance,
+    }));
+    assert.ok(status.includes("42.0% dikutip"));
+    assert.ok(status.includes(expectation), status);
+    assert.ok(!status.includes(formatAmountRM(-3454.55)), "directional wording already indicates sign");
+  }
+});
+
+test("a period with no elapsed working days shows progress without a premature pace comparison", () => {
+  const markup = renderSummary({
+    elapsedWorkingDays: 0, remainingWorkingDays: 22,
+    expectedProgressAmount: 0, progressVarianceAmount: 42000,
+  });
+  assert.match(progressText(markup), /42\.0% dikutip/);
+  assert.doesNotMatch(progressText(markup), /melebihi sasaran|di bawah sasaran|Mengikut sasaran/i);
+});
+
+test("rounding the collected percentage never marks a target with one sen outstanding as complete", () => {
+  const markup = renderSummary({
+    monthlyTarget: 10000, collectedAmount: 9999.99, collectedToDate: 9999.99,
+    remainingTarget: 0.01, balancedAmount: 0.01, requiredPerRemainingWorkingDay: 0,
+    expectedProgressAmount: 10000, progressVarianceAmount: -0.01,
+  });
+  assert.match(progressText(markup), /Hampir 100% dikutip/);
+  assert.doesNotMatch(markup, /Sasaran bulanan tercapai|<progress\b[^>]*value="100"/);
+  assert.equal(primaryMetricText(markup, "Remaining Target"), formatAmountRM(0.01));
 });
 
 test("Daily summary gives currency values a content-aware column and never splits digits", () => {

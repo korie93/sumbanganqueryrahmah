@@ -227,18 +227,29 @@ test("compact record cards preserve all metadata without bordered nested detail 
   assert.doesNotMatch(markup, /Stored Receipts|rounded-lg border|truncate/);
 });
 
-test("stored receipt buttons keep file identity and receipt-specific loading state", () => {
-  const record = { ...dailyRecord, receipts: [{
-    id: "receipt-synthetic-1", storagePath: "/not-a-real-file", originalFileName: "synthetic-receipt.pdf",
+test("each receipt button identifies its own recorded amount, filename and loading state", () => {
+  const commonReceipt = {
+    storagePath: "/not-a-real-file", originalFileName: "synthetic-receipt.pdf",
     originalMimeType: "application/pdf", fileSize: 2048, createdAt: "2026-05-15T03:15:00Z",
-  }] };
+  };
+  const receipts = ["500.00", "300.00", null, "0.00"].map((receiptAmount, index) => ({
+    ...commonReceipt, receiptAmount, id: `receipt-synthetic-${index + 1}`,
+  }));
   const markup = renderToStaticMarkup(createElement(CollectionDailyRecordCard, {
-    isMobile: false, loadingReceiptKey: "record-synthetic-1:receipt-synthetic-1", onViewReceipt: () => undefined, record,
+    isMobile: false, loadingReceiptKey: "record-synthetic-1:receipt-synthetic-2", onViewReceipt: () => undefined,
+    record: { ...dailyRecord, amount: 800, receipts },
   }));
   assert.match(markup, /Stored Receipts/);
-  assert.match(markup, /View stored receipt synthetic-receipt.pdf for Synthetic Customer/);
-  assert.match(markup, /PDF/);
-  assert.match(markup, /disabled=""/);
+  const buttons = markup.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
+  assert.equal(buttons.length, 4);
+  [formatAmountRM(500), formatAmountRM(300), "Amaun belum direkodkan", formatAmountRM(0)].forEach((amount, index) => {
+    const button = buttons[index];
+    const label = `Resit ${index + 1} · ${amount}`;
+    assert.ok(button.includes(`aria-label="Lihat ${label}, synthetic-receipt.pdf, Synthetic Customer"`));
+    assert.ok(button.includes(`>${label}</span>`));
+    assert.ok(button.includes(">synthetic-receipt.pdf</span>"));
+    assert.equal(button.includes('disabled=""'), index === 1);
+  });
 });
 
 test("target progress math remains clamped with unchanged over-target and missing-target handling", () => {

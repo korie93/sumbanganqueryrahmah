@@ -2,6 +2,8 @@ import { apiRequest } from "../api-client";
 import { parseApiJson, readApiJsonPayload } from "./contract";
 import { z } from "zod";
 import {
+  formatCollectionAmountFromCents,
+  parseCollectionAmountToCents,
   parseCollectionAmountMyrNumber,
   type CollectionAmountMyrNumber,
 } from "@shared/collection-amount-types";
@@ -390,12 +392,14 @@ function normalizeCollectionDailyDayDetailsResponse(
             receipts: Array.isArray(entryRecord?.receipts)
               ? entryRecord.receipts.map((receiptEntry, receiptIndex) => {
                   const receiptRecord = asRecord(receiptEntry);
+                  const amountCents = parseCollectionAmountToCents(receiptRecord?.receiptAmount, { allowZero: true });
                   return {
                     id: readString(receiptRecord?.id) || `receipt-${index + 1}-${receiptIndex + 1}`,
                     storagePath: readString(receiptRecord?.storagePath),
                     originalFileName: readString(receiptRecord?.originalFileName) || "Receipt",
                     originalMimeType: readString(receiptRecord?.originalMimeType) || "application/octet-stream",
                     fileSize: readPositiveInteger(receiptRecord?.fileSize),
+                    receiptAmount: amountCents === null ? null : formatCollectionAmountFromCents(amountCents),
                     createdAt: readString(receiptRecord?.createdAt) || "",
                   };
                 })

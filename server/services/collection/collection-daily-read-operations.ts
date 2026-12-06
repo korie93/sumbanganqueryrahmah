@@ -242,6 +242,7 @@ export class CollectionDailyReadOperations extends CollectionServiceSupport {
           originalFileName: receipt.originalFileName,
           originalMimeType: receipt.originalMimeType,
           fileSize: receipt.fileSize,
+          receiptAmount: receipt.receiptAmount ?? null,
           createdAt: receipt.createdAt instanceof Date ? receipt.createdAt.toISOString() : String(receipt.createdAt),
         })),
       })),

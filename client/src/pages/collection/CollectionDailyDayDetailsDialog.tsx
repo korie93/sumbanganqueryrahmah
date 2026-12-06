@@ -18,6 +18,7 @@ import { CollectionDailyDayDetailsFooter } from "@/pages/collection/CollectionDa
 import { CollectionDailyDayDetailsStickySummary } from "@/pages/collection/CollectionDailyDayDetailsStickySummary";
 import { CollectionDailyDayDetailsSummary } from "@/pages/collection/CollectionDailyDayDetailsSummary";
 import { CollectionDailyDayStatusNotice } from "@/pages/collection/CollectionDailyDayStatusNotice";
+import { getCollectionDailyDialogDescription } from "@/pages/collection/collection-daily-day-status-text";
 import "./CollectionDailyDayDetailsDialog.css";
 
 type CollectionDailyDayDetailsDialogProps = {
@@ -161,8 +162,8 @@ export function CollectionDailyDayDetailsDialog({
           <DialogTitle aria-live="polite" aria-atomic="true">
             Kutipan Harian · {selectedDate ? formatDateDDMMYYYY(selectedDate) : "-"}
           </DialogTitle>
-          <DialogDescription>
-            Rekod kutipan dan resit untuk tarikh dipilih.
+          <DialogDescription className="wrap-anywhere">
+            {getCollectionDailyDialogDescription(visibleDetails?.usernames)}
           </DialogDescription>
           {dateNavigation ? <div className="collection-day-date-navigation-slot">{dateNavigation}</div> : null}
         </DialogHeader>

@@ -173,13 +173,15 @@ function CollectionStoredReceipts({
         </div>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-floating-ai-avoid="true">
-          {record.receipts.map((receipt) => {
+          {record.receipts.map((receipt, index) => {
             const key = buildCollectionDailyReceiptKey(record.id, receipt.id);
             const isLoadingReceipt = loadingReceiptKey === key;
             const receiptTypeLabel = getReceiptTypeLabel(receipt);
             const receiptFileName = formatCollectionReceiptFileName(
               receipt.originalFileName,
             );
+            const amountLabel = receipt.receiptAmount == null ? "Amaun belum direkodkan" : formatAmountRM(receipt.receiptAmount);
+            const receiptLabel = `Resit ${index + 1} · ${amountLabel}`;
 
             return (
               <Button
@@ -188,7 +190,7 @@ function CollectionStoredReceipts({
                 size="sm"
                 variant="outline"
                 className="collection-day-receipt-button"
-                aria-label={`View stored receipt ${receiptFileName} for ${record.customerName}`}
+                aria-label={`Lihat ${receiptLabel}, ${receiptFileName}, ${record.customerName}`}
                 disabled={isLoadingReceipt}
                 onClick={(event) => onViewReceipt(record, receipt.id, event.currentTarget)}
               >
@@ -200,15 +202,12 @@ function CollectionStoredReceipts({
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span
-                    className="block truncate font-medium"
-                    title={receiptFileName}
-                    aria-label={receiptFileName}
-                  >
-                    {receiptFileName}
+                  <span className="block whitespace-normal font-medium leading-snug tabular-nums">
+                    {receiptLabel}
                   </span>
-                  <span className="block truncate text-2xs font-normal text-muted-foreground">
-                    {receiptTypeLabel} · {formatCollectionReceiptFileSize(receipt.fileSize)}
+                  <span className="flex min-w-0 items-baseline gap-1 text-2xs font-normal text-muted-foreground">
+                    <span className="truncate" title={receiptFileName}>{receiptFileName}</span>
+                    <span className="shrink-0">· {receiptTypeLabel} · {formatCollectionReceiptFileSize(receipt.fileSize)}</span>
                   </span>
                 </span>
               </Button>

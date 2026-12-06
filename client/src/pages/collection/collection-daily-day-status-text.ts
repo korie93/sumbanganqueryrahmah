@@ -27,6 +27,12 @@ export function getCollectionDailyStatusScopeLabel(dayDetails: CollectionDailyDa
   return "Selected staff scope";
 }
 
+export function getCollectionDailyDialogDescription(usernames: readonly string[] = []) {
+  if (usernames.length === 1) return `Kutipan untuk ${usernames[0]}`;
+  if (usernames.length > 1) return `Jumlah kutipan untuk ${usernames.length} staf terpilih`;
+  return "Rekod kutipan dan resit untuk tarikh dipilih.";
+}
+
 export function getCollectionDailySuperuserRemark(day: CollectionDailyOverviewDay | null) {
   const note = day?.note?.trim();
   return note || "Tiada remark daripada superuser untuk tarikh ini.";

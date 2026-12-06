@@ -35,6 +35,7 @@ export class CollectionDailyOverviewService {
     month: number,
     query: ListQuery,
   ): Promise<DailyOverviewComputation> {
+    const period = { year, month, referenceDate: new Date() };
     const [users, currentNickname] = await Promise.all([
       this.listAvailableDailyUsers(user),
       resolveCurrentCollectionNicknameFromSession(this.storage, user),
@@ -85,8 +86,7 @@ export class CollectionDailyOverviewService {
         return {
           user: selectedUser,
           timeline: computeCollectionDailyTimeline({
-            year,
-            month,
+            ...period,
             monthlyTarget: parseCollectionAmountMyrInput(target?.monthlyTarget ?? 0, {
               allowZero: true,
             }) ?? 0,
@@ -99,6 +99,7 @@ export class CollectionDailyOverviewService {
     );
     const aggregate = aggregateCollectionDailyTimelines(
       bundles.map((bundle) => bundle.timeline),
+      period,
     );
 
     return {

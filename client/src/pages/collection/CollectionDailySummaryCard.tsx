@@ -16,22 +16,33 @@ function clampPercent(value: number) {
   return Math.max(0, Math.min(100, value));
 }
 
+function getProgressStatus(progress: number | null, remainingTarget: number, elapsedDays: number, variance: number) {
+  if (progress === null) return "Tiada sasaran bulanan";
+  if (remainingTarget <= 0) return "Sasaran bulanan tercapai";
+
+  const collected = progress.toFixed(1) === "100.0" ? "Hampir 100% dikutip" : `${progress.toFixed(1)}% dikutip`;
+  if (elapsedDays === 0) return collected;
+  if (variance === 0) return `${collected} · Mengikut sasaran setakat tarikh laporan`;
+  const difference = formatAmountRM(Math.abs(variance));
+  return variance > 0
+    ? `${collected} · ${difference} melebihi sasaran setakat tarikh laporan`
+    : `${collected} · ${difference} di bawah sasaran setakat tarikh laporan`;
+}
+
 export function CollectionDailySummaryCard({ overview }: CollectionDailySummaryCardProps) {
   const collectedToDate = overview.summary.collectedToDate ?? overview.summary.collectedAmount;
   const remainingTarget = overview.summary.remainingTarget ?? overview.summary.balancedAmount;
   const requiredPerRemainingWorkingDay =
     overview.summary.requiredPerRemainingWorkingDay
-    || (overview.summary.remainingWorkingDays > 0
+    ?? (overview.summary.remainingWorkingDays > 0
       ? remainingTarget / overview.summary.remainingWorkingDays
       : 0);
   const monthlyTargetProgress = overview.summary.monthlyTarget > 0
     ? clampPercent((collectedToDate / overview.summary.monthlyTarget) * 100)
     : null;
-  const progressStatus = monthlyTargetProgress === null
-    ? "Tiada sasaran bulanan"
-    : remainingTarget <= 0
-      ? "Monthly target completed"
-      : `${monthlyTargetProgress.toFixed(1)}% of monthly target collected`;
+  const progressStatus = getProgressStatus(
+    monthlyTargetProgress, remainingTarget, overview.summary.elapsedWorkingDays, overview.summary.progressVarianceAmount,
+  );
   const primaryMetrics = [
     { label: "Monthly Target", value: formatAmountRM(overview.summary.monthlyTarget) },
     { label: "Collected To Date", value: formatAmountRM(collectedToDate), tone: "success" as const },
@@ -40,7 +51,12 @@ export function CollectionDailySummaryCard({ overview }: CollectionDailySummaryC
       value: formatAmountRM(remainingTarget),
       tone: monthlyTargetProgress === null ? undefined : remainingTarget > 0 ? "warning" as const : "success" as const,
     },
-    { label: "Required Per Remaining Day", value: formatAmountRM(requiredPerRemainingWorkingDay) },
+    {
+      label: "Required Per Remaining Day",
+      value: remainingTarget > 0 && overview.summary.remainingWorkingDays === 0
+        ? <span className="block whitespace-normal text-sm font-medium leading-snug">Tiada hari bekerja berbaki</span>
+        : formatAmountRM(requiredPerRemainingWorkingDay),
+    },
   ];
   const supportingMetrics = [
     { label: "Base Daily Target", value: formatAmountRM(overview.summary.dailyTarget) },
