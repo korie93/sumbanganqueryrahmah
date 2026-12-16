@@ -139,6 +139,7 @@ Current overrides:
 
 | Package | Reason |
 | --- | --- |
+| `bullmq` | BullMQ 5.78.0 pins `semver@7.8.0`. Use `7.8.6` for that dependency until BullMQ resolves a patched version for GHSA-rfgr-cjwv-66j6. |
 | `@babel/core` | Pins the patched Babel 7 line for ESLint tooling until `eslint-plugin-react-hooks` resolves the fixed release transitively. |
 | `@opentelemetry/instrumentation-http` | Pins 0.222.0 for incoming query redaction (GHSA-3v2p-hm54-8qcq). Remove after the direct auto-instrumentation dependency selects a patched HTTP package without an override. |
 | `gaxios` | Pins the compatible patch that removes deprecated runtime cleanup dependencies from GCP metadata detection. |

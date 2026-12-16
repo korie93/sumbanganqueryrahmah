@@ -269,6 +269,9 @@
     "picomatch": "file:vendor/picomatch/picomatch-4.0.7-sqr.2.tgz"
   },
   "overrides": {
+    "bullmq": {
+      "semver": "7.8.6"
+    },
     "@opentelemetry/instrumentation-http": "0.222.0",
     "@babel/core": "^7.29.7",
     "gaxios": "7.1.5",
