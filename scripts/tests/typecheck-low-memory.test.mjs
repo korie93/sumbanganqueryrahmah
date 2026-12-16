@@ -69,8 +69,10 @@ test("explicit installed type context is shared without changing compiler option
   const typeDirectory = path.join(directory, "node_modules", "@types", "test-context");
   mkdirSync(typeDirectory, { recursive: true });
   writeFileSync(path.join(typeDirectory, "index.d.ts"), "declare const sharedEnvironmentValue: number;");
-  const consumer = path.join(directory, "consumer.ts");
-  writeFileSync(consumer, "export const count: number = sharedEnvironmentValue;");
+  writeFileSync(path.join(directory, "consumer.ts"), "export const count: number = sharedEnvironmentValue;");
+  const plan = await checkTypecheckBatch(config);
+  const consumer = plan.files.find((file) => path.basename(file) === "consumer.ts");
+  assert.ok(consumer);
   const before = readFileSync(config, "utf8");
   assert.ok((await checkTypecheckBatch(config, [consumer])).diagnostics.some(({ code }) => code === 2304));
   assert.deepEqual((await checkTypecheckBatch(config, [consumer], ["test-context"])).diagnostics, []);

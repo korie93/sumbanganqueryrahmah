@@ -577,6 +577,7 @@ Operational notes:
 | `js-yaml` | Pins patched YAML parsing for ESLint transitive config loading until `@eslint/eslintrc` resolves the patched range by default. | Quadratic-complexity YAML merge-key DoS advisory class in older transitive parser versions. | ESLint resolves patched `js-yaml` transitively and `npm run audit:dependencies` stays clean without the override. |
 | `minimatch` | Pins patched minimatch 11; `scripts/lib/eslint-plugin-minimatch-compat.mjs` preserves legacy React plugins' callable API. | Glob preprocessing amplification, GHSA-g3hv-75wg-m249. | All consumers resolve a patched release and legacy plugins support its object API or remove their dependency. |
 | `glob` | Pins patched glob 14 with cancellation and minimatch 11 compatibility. | AbortSignal traversal bypass, GHSA-3g3m-2fjr-6pw4. | c8 and test-exclude resolve glob 14.0.2 or newer without the override. |
+| `bullmq` | Override only BullMQ's exact `semver@7.8.0` dependency with `7.8.6`. Other consumers resolve patched 6.x or 7.x versions through the lockfile. | [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) affects range parsing. | Remove when BullMQ resolves a patched version directly and the Redis version comparison tests pass. |
 | `picomatch` | Uses `$picomatch` to resolve the local, checksum-verified dev patch. | GHSA-fc5q-39xc-vjpf; unsafe single-branch repeated extglobs. | An official fixed version passes the retained security and tooling compatibility regressions. |
 
 Quarterly review checklist:

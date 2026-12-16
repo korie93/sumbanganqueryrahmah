@@ -206,6 +206,10 @@ function isExternalPackageSource(resolved) {
 }
 
 const documentedOverrideReasons = new Map([
+  [
+    "bullmq",
+    "Pins semver 7.8.6 under BullMQ for GHSA-rfgr-cjwv-66j6 while BullMQ 5.78.0 requires exactly 7.8.0.",
+  ],
   ["picomatch", "Uses the checksum-verified local 4.0.7 source patch for GHSA-fc5q-39xc-vjpf; no unpatched advisory exception."],
   [
     "@opentelemetry/instrumentation-http",
