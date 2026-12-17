@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { expect, test, type APIResponse, type Page, type Route } from "@playwright/test";
 import type { AxeResults } from "axe-core";
@@ -74,7 +75,9 @@ async function installFixture(page: Page, baseURL: string | undefined, options: 
     if (url.pathname.startsWith("/api/telemetry/") && ["GET", "POST"].includes(request.method())) return route.fulfill({ json: { ok: true } });
     if (url.pathname.startsWith("/api/") || !["GET", "HEAD"].includes(request.method())) { fixture.unexpected.push(`${request.method()} ${url.pathname}`); return route.abort(); }
     if ((request.isNavigationRequest() && request.resourceType() === "document") || url.pathname.startsWith("/landing-next/")) {
-      const response = await route.fetch(), headers = response.headers();
+      // Only loopback GET/HEAD reach here. Retry one connection reset, never an HTTP status.
+      const response = await route.fetch({ maxRetries: 1 });
+      const headers = response.headers();
       if (options.beforeCspFulfill) await options.beforeCspFulfill(url.pathname, response);
       headers["content-security-policy"] = [headers["content-security-policy"], strictPolicy].filter(Boolean).join(", ");
       return route.fulfill({ response, headers });
@@ -347,6 +350,50 @@ test("Landing next direct section URL survives lazy mount and refresh", async ({
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("#security h2")).toBeInViewport();
   await checkFixture(fixture);
+});
+
+test("Landing next CSP interception recovers a reset SVG read without retrying HTTP errors", async ({ page }) => {
+  const path = "/landing-next/search-dark-animated.svg";
+  const svg = readFileSync(new URL("../../client/public/landing-next/search-dark-animated.svg", import.meta.url));
+  let reads = 0, unavailable = 0;
+  const server = createServer((request, response) => {
+    if (request.url === "/") {
+      response.writeHead(200, { "Content-Type": "text/html" }).end(`<!doctype html><img src="${path}" alt="">`);
+    } else if (request.url === path) {
+      reads += 1;
+      if (reads === 1) return request.socket.destroy();
+      response.writeHead(200, { "Content-Type": "image/svg+xml", "Content-Security-Policy": "object-src 'none'" }).end(svg);
+    } else if (request.url === "/landing-next/unavailable.svg") {
+      unavailable += 1;
+      response.writeHead(503).end();
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  try {
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Missing loopback address");
+    const origin = `http://127.0.0.1:${address.port}`;
+    const fixture = await installFixture(page, origin);
+    const [asset] = await Promise.all([page.waitForResponse(origin + path), page.goto(origin)]);
+    expect(reads).toBe(2);
+    expect(asset.status()).toBe(200);
+    expect(asset.headers()["content-security-policy"]).toBe(`object-src 'none', ${strictPolicy}`);
+    expect(await asset.body()).toEqual(svg);
+    await page.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+    expect(await page.evaluate(async () => (await fetch("/landing-next/unavailable.svg")).status)).toBe(503);
+    expect(unavailable).toBe(1);
+    await checkFixture(fixture);
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close(error => error ? reject(error) : resolve());
+      server.closeAllConnections();
+    });
+  }
 });
 
 test("Landing next cleanup drains overlapping CSP responses before removing interception", async ({ page, baseURL }) => {

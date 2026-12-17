@@ -72,7 +72,9 @@ async function installFixture(context, profile = {}) {
       failures.push(`Unexpected ${request.method()} ${url.pathname}`); return route.abort();
     }
     if ((request.isNavigationRequest() && request.resourceType() === "document") || url.pathname.startsWith("/landing-next/")) {
-      const response = await route.fetch(), headers = response.headers();
+      // Only loopback GET/HEAD reach here. Retry one connection reset, never an HTTP status.
+      const response = await route.fetch({ maxRetries: 1 });
+      const headers = response.headers();
       headers["content-security-policy"] = [headers["content-security-policy"], strictPolicy].filter(Boolean).join(", ");
       return route.fulfill({ response, headers });
     }
