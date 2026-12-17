@@ -265,7 +265,7 @@
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.59.2",
-    "vite": "8.1.6",
+    "vite": "8.1.7",
     "picomatch": "file:vendor/picomatch/picomatch-4.0.7-sqr.2.tgz"
   },
   "overrides": {
