@@ -8,6 +8,19 @@ npm run audit:dependencies
 
 That command runs `npm audit --json`, fails on moderate-or-higher advisories, rejects unexpected external tarballs, enforces documented package overrides, and checks exact pins for security-critical runtime packages.
 
+## 2026-12-17 Vite development server security update
+
+[Release Verification #446](https://github.com/korie93/sumbanganqueryrahmah/actions/runs/49885895633)
+flagged Vite 8.1.6 for [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7).
+The affected development server is a dev dependency. The production-only
+audit of the same commit reported zero findings.
+
+Pin Vite to 8.1.7 and lock Rolldown and its platform bindings to 1.1.8.
+The Vite 8 fix depends on the Rolldown binary. After updating an existing
+checkout, reinstall dependencies and run
+`node --test scripts/tests/dependency-security-regressions.test.mjs`
+to catch stale installed versions as well as vulnerable lockfile entries.
+
 ## 2026-11-18 Picomatch local security patch
 
 Release run 44150619903 failed on GHSA-fc5q-39xc-vjpf and eleven inherited

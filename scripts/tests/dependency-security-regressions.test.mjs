@@ -116,3 +116,25 @@ test("js-yaml counts empty source mappings toward the merge-work limit", () => {
     /merge keys exceeded maxTotalMergeKeys \(2\)/,
   );
 });
+
+test("Vite and Rolldown lock patched versions for GHSA-p4f5-76q4-ffq7", () => {
+  const semver = require("semver");
+  const lockfile = new URL("../../package-lock.json", import.meta.url);
+  const { packages } = JSON.parse(fs.readFileSync(lockfile, "utf8"));
+  const vite = packages["node_modules/vite"];
+  const rolldown = packages["node_modules/rolldown"];
+  const fromVite = createRequire(require.resolve("vite/package.json"));
+
+  assert.equal(vite.version, packages[""].devDependencies.vite);
+  assert.ok(semver.satisfies(vite.version, ">=8.1.7 <8.2.0 || >=8.2.5 <8.3.0 || >=8.3.7"), vite.version);
+  assert.equal(require("vite/package.json").version, vite.version, "Installed Vite differs from the lockfile");
+  // The Vite 8 fix ships in the platform-specific Rolldown binaries.
+  assert.ok(semver.satisfies(rolldown.version, vite.dependencies.rolldown), rolldown.version);
+  assert.ok(semver.satisfies(rolldown.version, ">=1.1.7 <1.2.0 || >=1.2.17"), rolldown.version);
+  assert.equal(fromVite("rolldown/package.json").version, rolldown.version, "Vite resolves a different Rolldown version");
+  for (const [name, version] of Object.entries(rolldown.optionalDependencies)) {
+    if (!name.startsWith("@rolldown/binding-")) continue;
+    assert.equal(version, rolldown.version, name);
+    assert.equal(packages[`node_modules/${name}`].version, version, name);
+  }
+});
