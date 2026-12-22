@@ -117,6 +117,19 @@ test("js-yaml counts empty source mappings toward the merge-work limit", () => {
   );
 });
 
+test("BullMQ resolves the patched cron-parser for GHSA-r9w7-75q6-r884", () => {
+  const semver = require("semver");
+  const { packages } = JSON.parse(fs.readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"));
+  const fromBullMQ = createRequire(require.resolve("bullmq"));
+  for (const [name, pkg] of Object.entries(packages)) {
+    if (name.endsWith("node_modules/cron-parser")) {
+      assert.ok(semver.satisfies(pkg.version, ">=5.10.1"), `${name}@${pkg.version}`);
+    }
+  }
+  assert.equal(fromBullMQ("cron-parser/package.json").version, packages["node_modules/cron-parser"].version);
+  assert.equal(fromBullMQ.resolve("cron-parser"), require.resolve("cron-parser"));
+});
+
 test("Vite and Rolldown lock patched versions for GHSA-p4f5-76q4-ffq7", () => {
   const semver = require("semver");
   const lockfile = new URL("../../package-lock.json", import.meta.url);

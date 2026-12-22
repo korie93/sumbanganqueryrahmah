@@ -208,7 +208,7 @@ function isExternalPackageSource(resolved) {
 const documentedOverrideReasons = new Map([
   [
     "bullmq",
-    "Pins semver 7.8.6 under BullMQ for GHSA-rfgr-cjwv-66j6 while BullMQ 5.78.0 requires exactly 7.8.0.",
+    "BullMQ 5.78.0 requires cron-parser 4.9.0 and semver 7.8.0. Use the patched SQR parser via repeatStrategy (GHSA-r9w7-75q6-r884) and semver 7.8.6 (GHSA-rfgr-cjwv-66j6).",
   ],
   ["picomatch", "Uses the checksum-verified local 4.0.7 source patch for GHSA-fc5q-39xc-vjpf; no unpatched advisory exception."],
   [
