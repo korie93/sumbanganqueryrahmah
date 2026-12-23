@@ -17,7 +17,7 @@ import {
   buildBackgroundQueueHealthSnapshot,
   type BackgroundQueueHealthSnapshot,
 } from "./health";
-import { registerCleanupRepeatableJob } from "./scheduler";
+import { getNextQueueRun, registerCleanupRepeatableJob } from "./scheduler";
 import {
   processAuditJob,
   processBackupJob,
@@ -116,13 +116,18 @@ export class BackgroundQueueRuntime {
     }
 
     this.connection = buildBullMqConnectionOptions(this.config.redisUrl);
+    // The producer schedules the first run and the worker schedules the next.
+    const queueOptions = {
+      connection: this.connection,
+      prefix: this.config.prefix,
+      settings: { repeatStrategy: getNextQueueRun },
+    };
 
     try {
       for (const queueName of BACKGROUND_QUEUE_NAMES) {
         this.queues[queueName] = new Queue(queueName, {
-          connection: this.connection,
+          ...queueOptions,
           defaultJobOptions: DEFAULT_JOB_OPTIONS,
-          prefix: this.config.prefix,
         });
         this.queueEvents[queueName] = new QueueEvents(queueName, {
           connection: this.connection,
@@ -130,26 +135,11 @@ export class BackgroundQueueRuntime {
         });
       }
 
-      this.workers.email = new Worker("email", processEmailJob, {
-        connection: this.connection,
-        prefix: this.config.prefix,
-      }) as unknown as RuntimeWorker;
-      this.workers.audit = new Worker("audit", processAuditJob, {
-        connection: this.connection,
-        prefix: this.config.prefix,
-      }) as unknown as RuntimeWorker;
-      this.workers.backup = new Worker("backup", processBackupJob, {
-        connection: this.connection,
-        prefix: this.config.prefix,
-      }) as unknown as RuntimeWorker;
-      this.workers.cleanup = new Worker("cleanup", processCleanupJob, {
-        connection: this.connection,
-        prefix: this.config.prefix,
-      }) as unknown as RuntimeWorker;
-      this.workers.import = new Worker("import", processImportJob, {
-        connection: this.connection,
-        prefix: this.config.prefix,
-      }) as unknown as RuntimeWorker;
+      this.workers.email = new Worker("email", processEmailJob, queueOptions) as unknown as RuntimeWorker;
+      this.workers.audit = new Worker("audit", processAuditJob, queueOptions) as unknown as RuntimeWorker;
+      this.workers.backup = new Worker("backup", processBackupJob, queueOptions) as unknown as RuntimeWorker;
+      this.workers.cleanup = new Worker("cleanup", processCleanupJob, queueOptions) as unknown as RuntimeWorker;
+      this.workers.import = new Worker("import", processImportJob, queueOptions) as unknown as RuntimeWorker;
 
       this.bindWorkerLogs();
 

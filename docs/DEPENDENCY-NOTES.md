@@ -8,6 +8,27 @@ npm run audit:dependencies
 
 That command runs `npm audit --json`, fails on moderate-or-higher advisories, rejects unexpected external tarballs, enforces documented package overrides, and checks exact pins for security-critical runtime packages.
 
+## 2026-12-22 BullMQ scheduling dependency
+
+[Release Verification #454](https://github.com/korie93/sumbanganqueryrahmah/actions/runs/51117604552)
+reported two moderate findings in the production tree. Both trace to
+[`cron-parser@4.9.0`](https://github.com/advisories/GHSA-r9w7-75q6-r884)
+under BullMQ 5.78.0. SQR schedules its orphaned-upload cleanup by interval.
+
+Keep BullMQ at 5.78.0 and resolve its parser to SQR's exact `cron-parser@5.10.7`.
+The override and the `repeatStrategy` in `server/queue` must ship together.
+The parser no longer exports `parseExpression`. Producers and workers use
+`CronExpressionParser.parse` for patterns and BullMQ's existing calculation
+for intervals. No Redis keys or job definitions change.
+
+Verify with `npm run audit:dependencies`, `npm audit --omit=dev` and
+`node --import tsx --test scripts/tests/dependency-security-regressions.test.mjs server/services/tests/background-queue-runtime.test.ts`.
+Before upgrading to BullMQ 6, [migrate legacy repeatable jobs under v5](https://docs.bullmq.io/guide/migrations/migrate-from-v5-to-v6).
+Remove the compatibility strategy, type alias and parser override together
+once BullMQ uses the patched API natively. For an emergency rollback, restore
+the previous complete release including its installed dependencies. This
+reintroduces the advisory and must be treated as a temporary rollback.
+
 ## 2026-12-17 Vite development server security update
 
 [Release Verification #446](https://github.com/korie93/sumbanganqueryrahmah/actions/runs/49885895633)
@@ -590,7 +611,7 @@ Operational notes:
 | `js-yaml` | Pins patched YAML parsing for ESLint transitive config loading until `@eslint/eslintrc` resolves the patched range by default. | Quadratic-complexity YAML merge-key DoS advisory class in older transitive parser versions. | ESLint resolves patched `js-yaml` transitively and `npm run audit:dependencies` stays clean without the override. |
 | `minimatch` | Pins patched minimatch 11; `scripts/lib/eslint-plugin-minimatch-compat.mjs` preserves legacy React plugins' callable API. | Glob preprocessing amplification, GHSA-g3hv-75wg-m249. | All consumers resolve a patched release and legacy plugins support its object API or remove their dependency. |
 | `glob` | Pins patched glob 14 with cancellation and minimatch 11 compatibility. | AbortSignal traversal bypass, GHSA-3g3m-2fjr-6pw4. | c8 and test-exclude resolve glob 14.0.2 or newer without the override. |
-| `bullmq` | Override only BullMQ's exact `semver@7.8.0` dependency with `7.8.6`. Other consumers resolve patched 6.x or 7.x versions through the lockfile. | [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) affects range parsing. | Remove when BullMQ resolves a patched version directly and the Redis version comparison tests pass. |
+| `bullmq` | Use `semver@7.8.6` and SQR's `cron-parser@5.10.7` under BullMQ 5.78.0. | [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) and [GHSA-r9w7-75q6-r884](https://github.com/advisories/GHSA-r9w7-75q6-r884). | Remove each override when BullMQ supports the patched dependency directly and Redis comparison and scheduling tests pass. |
 | `picomatch` | Uses `$picomatch` to resolve the local, checksum-verified dev patch. | GHSA-fc5q-39xc-vjpf; unsafe single-branch repeated extglobs. | An official fixed version passes the retained security and tooling compatibility regressions. |
 
 Quarterly review checklist:

@@ -3,6 +3,7 @@ import test from "node:test";
 import { resolveBackgroundQueueConfig } from "../../queue/config";
 import { buildBackgroundQueueHealthSnapshot } from "../../queue/health";
 import {
+  getNextQueueRun,
   ORPHANED_UPLOAD_CLEANUP_JOB_NAME,
   registerCleanupRepeatableJob,
 } from "../../queue/scheduler";
@@ -43,6 +44,24 @@ test("resolveBackgroundQueueConfig disables queues when no Redis endpoint exists
   assert.equal(config.enabled, false);
   assert.equal(config.redisSource, "none");
   assert.equal(config.redisUrl, null);
+});
+
+test("cleanup retains BullMQ interval boundaries and rejects conflicting patterns", () => {
+  const now = Date.UTC(2026, 11, 22, 16, 30);
+  const every = 6 * 60 * 60 * 1000;
+  assert.equal(getNextQueueRun(now, { every }), Date.UTC(2026, 11, 22, 18));
+  assert.equal(getNextQueueRun(now, { every, immediately: true }), Date.UTC(2026, 11, 22, 12));
+  assert.throws(() => getNextQueueRun(now, { every, pattern: "0 0 * * *" }));
+});
+
+test("queue cron schedules respect timezone, date bounds and invalid expressions", () => {
+  const now = Date.UTC(2026, 11, 22, 15, 30);
+  const options = { pattern: "0 0 * * *", tz: "Asia/Kuala_Lumpur" };
+  assert.equal(getNextQueueRun(now, options), Date.UTC(2026, 11, 22, 16));
+  assert.equal(getNextQueueRun(now, { ...options, utc: true }), Date.UTC(2026, 11, 23));
+  assert.equal(getNextQueueRun(now, { ...options, startDate: now + 3_600_000 }), Date.UTC(2026, 11, 23, 16));
+  assert.equal(getNextQueueRun(now, { ...options, endDate: now + 60_000 }), undefined);
+  assert.throws(() => getNextQueueRun(now, { pattern: "invalid" }));
 });
 
 test("registerCleanupRepeatableJob schedules orphaned upload cleanup every configured interval", async () => {
