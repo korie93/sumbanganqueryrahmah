@@ -8,6 +8,24 @@ npm run audit:dependencies
 
 That command runs `npm audit --json`, fails on moderate-or-higher advisories, rejects unexpected external tarballs, enforces documented package overrides, and checks exact pins for security-critical runtime packages.
 
+## 2026-12-31 Release verification and runtime dependencies
+
+[Release Verification #463](https://github.com/korie93/sumbanganqueryrahmah/actions/runs/52799714216/job/163433780789)
+reported 15 moderate findings through [minimatch](https://github.com/advisories/GHSA-p9q2-3w37-w9wr).
+A fresh audit of the same lockfile reported 18 affected packages in total.
+
+- Runtime connections use [ws 8.23.4](https://github.com/advisories/GHSA-rx28-c24h-x234)
+  and [@grpc/grpc-js 1.14.7](https://github.com/advisories/GHSA-f596-whhp-79r4).
+  The existing OpenTelemetry exporter accepts the gRPC patch within its declared range.
+- ESLint and coverage use minimatch 11.0.31, [js-yaml 4.3.3](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)
+  and [glob 15.0.20](https://github.com/advisories/GHSA-ph72-6qx5-m2gq).
+  The glob advisory covers all 14.x releases. Only the cancellation regression
+  used the removed stream API. Its replacement consumes the synchronous iterator
+  and checks the original abort reason and the exact number of directory reads.
+
+Verify with `npm run audit:dependencies`, `npm audit --omit=dev`, `npm run test:scripts`,
+`npm run test:ws`, `npm run lint` and `npm run test:coverage:gate`.
+
 ## 2026-12-22 BullMQ scheduling dependency
 
 [Release Verification #454](https://github.com/korie93/sumbanganqueryrahmah/actions/runs/51117604552)
@@ -610,7 +628,7 @@ Operational notes:
 | `ip-address` | Pins patched IP address parsing helpers for `express-rate-limit` until the upstream dependency advances. | Rate-limit client identity parsing hardening. | `express-rate-limit` resolves a patched `ip-address` transitively without an override. |
 | `js-yaml` | Pins patched YAML parsing for ESLint transitive config loading until `@eslint/eslintrc` resolves the patched range by default. | Quadratic-complexity YAML merge-key DoS advisory class in older transitive parser versions. | ESLint resolves patched `js-yaml` transitively and `npm run audit:dependencies` stays clean without the override. |
 | `minimatch` | Pins patched minimatch 11; `scripts/lib/eslint-plugin-minimatch-compat.mjs` preserves legacy React plugins' callable API. | Glob preprocessing amplification, GHSA-g3hv-75wg-m249. | All consumers resolve a patched release and legacy plugins support its object API or remove their dependency. |
-| `glob` | Pins patched glob 14 with cancellation and minimatch 11 compatibility. | AbortSignal traversal bypass, GHSA-3g3m-2fjr-6pw4. | c8 and test-exclude resolve glob 14.0.2 or newer without the override. |
+| `glob` | Pins glob 15 for coverage discovery with minimatch 11 and cancellation support. | GHSA-ph72-6qx5-m2gq and GHSA-3g3m-2fjr-6pw4. | c8 and test-exclude resolve a patched glob release (15.0.5 or later) and pass the discovery and cancellation tests without the override. |
 | `bullmq` | Use `semver@7.8.6` and SQR's `cron-parser@5.10.7` under BullMQ 5.78.0. | [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) and [GHSA-r9w7-75q6-r884](https://github.com/advisories/GHSA-r9w7-75q6-r884). | Remove each override when BullMQ supports the patched dependency directly and Redis comparison and scheduling tests pass. |
 | `picomatch` | Uses `$picomatch` to resolve the local, checksum-verified dev patch. | GHSA-fc5q-39xc-vjpf; unsafe single-branch repeated extglobs. | An official fixed version passes the retained security and tooling compatibility regressions. |
 
