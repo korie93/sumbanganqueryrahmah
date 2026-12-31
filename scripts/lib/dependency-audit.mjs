@@ -257,7 +257,7 @@ const documentedOverrideReasons = new Map([
   ],
   [
     "glob",
-    "Pins patched glob 14 so canceled walks stop filesystem traversal until test-exclude requests the fixed release directly.",
+    "Pins patched glob 15 for coverage discovery and traversal cancellation until test-exclude supports a patched release directly.",
   ],
 ]);
 

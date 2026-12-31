@@ -117,6 +117,28 @@ test("js-yaml counts empty source mappings toward the merge-work limit", () => {
   );
 });
 
+// Check nested copies too. A patched top-level package alone does not protect
+// consumers that resolve a separate version under their own node_modules.
+for (const [name, minimum] of Object.entries({
+  ws: "8.23.2",
+  "@grpc/grpc-js": "1.14.6",
+  "js-yaml": "4.3.3",
+  minimatch: "11.0.25",
+  glob: "15.0.5",
+})) {
+  test(`release audit locks patched copies of ${name}`, () => {
+    const semver = require("semver");
+    const { packages } = JSON.parse(fs.readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"));
+    const key = `node_modules/${name}`;
+    for (const [location, pkg] of Object.entries(packages)) {
+      if (location === key || location.endsWith(`/${key}`)) {
+        assert.ok(semver.satisfies(pkg.version, `>=${minimum}`), `${location}@${pkg.version} requires >=${minimum}`);
+      }
+    }
+    assert.equal(require(`${name}/package.json`).version, packages[key].version, `Installed ${name} differs from lockfile`);
+  });
+}
+
 test("BullMQ resolves the patched cron-parser for GHSA-r9w7-75q6-r884", () => {
   const semver = require("semver");
   const { packages } = JSON.parse(fs.readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"));

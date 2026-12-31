@@ -69,11 +69,9 @@ test("glob upgrades preserve coverage discovery and stop canceled traversal", as
     assert.deepEqual((await exclude.glob()).sort(), expected);
   });
 
-  await t.test("aborting the first directory read prevents later sync-stream reads", () => {
-    // GHSA-3g3m-2fjr-6pw4: a canceled walker must return before processing
-    // child directories. The synchronous stream settles its reads without
-    // sleeps or timing assertions; this fixture has at most four directories.
-    // https://github.com/isaacs/node-glob/blob/v14.0.2/test/signal.ts
+  await t.test("aborting the first directory read prevents further iterator reads", () => {
+    // GHSA-3g3m-2fjr-6pw4: consume glob 15's synchronous iterator so a
+    // canceled walk must stop before reading any child directory.
     for (const [moduleFormat, api] of globApis) {
       const controller = new AbortController();
       const reason = new Error("fixture traversal canceled");
@@ -86,16 +84,12 @@ test("glob upgrades preserve coverage discovery and stop canceled traversal", as
           return fs.readdirSync(...args);
         },
       };
-      const stream = api.globStreamSync("**", {
+      const matches = api.globIterateSync("**", {
         cwd,
         signal: controller.signal,
         fs: countedFs,
       });
-      const errors = [];
-      stream.on("error", (error) => errors.push(error));
-      stream.resume();
-
-      assert.deepEqual(errors, [reason], `${moduleFormat}: original abort error`);
+      assert.throws(() => Array.from(matches), (error) => error === reason, `${moduleFormat}: original abort error`);
       assert.equal(directoryReads, 1, `${moduleFormat}: no reads after cancellation`);
     }
   });
